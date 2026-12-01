@@ -1,0 +1,40 @@
+name: Measure Portland replay
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First rider date (YYYY-MM-DD), or leave blank to use a week covered by the feed
+        required: false
+  push:
+    paths:
+      - 'tools/portland.py'
+      - 'tools/replay.cjs'
+      - '.github/workflows/portland.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the public TriMet schedule
+        run: curl --fail --location --retry 2 --max-time 90 https://developer.trimet.org/schedule/gtfs.zip -o "$RUNNER_TEMP/gtfs.zip"
+      - name: Measure both boards
+        env:
+          START_DATE: ${{ inputs.start }}
+        run: |
+          args=()
+          if [[ -n "$START_DATE" ]]; then args=(--start "$START_DATE"); fi
+          python tools/portland.py "$RUNNER_TEMP/gtfs.zip" "${args[@]}" > portland-report.json
+          cat portland-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portland-report
+          path: portland-report.json

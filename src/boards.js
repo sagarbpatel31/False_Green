@@ -8,7 +8,7 @@ const boardEngines = (() => {
     const override = exceptions.find(row => row.serviceId === serviceId && row.date === date);
     if (override) return override.exceptionType === 1;
     const service = feed.services[serviceId];
-    return date >= service.start && date <= service.end &&
+    return Boolean(service) && date >= service.start && date <= service.end &&
       service.weekdays.includes(new Date(date + "T00:00:00Z").getUTCDay());
   }
 
