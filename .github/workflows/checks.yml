@@ -18,3 +18,12 @@ jobs:
       - run: python -m pip install playwright==1.55.0
       - run: python -m unittest discover -s tests -p replay_test.py
       - run: python tests/browser_smoke.py
+
+      - name: Package and verify portable demo
+        run: |
+          node tools/package-demo.cjs > "$RUNNER_TEMP/False-Green.html"
+          FALSE_GREEN_DEMO="$RUNNER_TEMP/False-Green.html" python tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: false-green-offline-demo
+          path: ${{ runner.temp }}/False-Green.html

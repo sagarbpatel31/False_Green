@@ -16,7 +16,7 @@ function request(strategy) {
     basic: "Design a representative test for this specification."
   };
   if (!Object.hasOwn(directions, strategy)) throw Error("Choose strategy paired or basic.");
-  return { model, reasoning_effort: "low", max_tokens: 900, messages: [
+  return { model, reasoning_effort: "low", max_completion_tokens: 900, messages: [
     { role: "system", content: directions[strategy] + " Return one proposal conforming to the supplied schema. Give independent boolean predictions for both service states. Cite the IDs of all clauses used." },
     { role: "user", content: JSON.stringify(transitContract) }
   ], response_format: { type: "json_schema", json_schema: { name: "departure_experiment", strict: true,

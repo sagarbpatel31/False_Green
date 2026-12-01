@@ -6,6 +6,8 @@ Two departure boards pass the same six starting tests. At 1:05 AM on Saturday, o
 
 Open `index.html` from the checkout in a browser. The boards, toggle, and evidence run locally and require no installation, server, or API key.
 
+For a portable one-file copy, run `node tools/package-demo.cjs > False-Green.html`, or download the **false-green-offline-demo** artifact from the CI run. The original and packaged pages both run offline.
+
 The fictional N8 schedule uses Portland local time on November 27–28, 2026. Friday includes a trip at `25:10:00`, five minutes after the rider's Saturday query. The display covers the next 30 minutes, including the query instant and excluding the end of the window.
 
 | Friday service | Independent expected result | Build A | Build B |

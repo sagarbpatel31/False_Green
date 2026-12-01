@@ -9,6 +9,7 @@ test("CLI is dry by default; strategies share interface, schema, model and cap",
   assert.equal(dry.modelCalls, 0);
   const a = dry.request, b = request("basic");
   assert.equal(a.model, "muse-ember-1.0");
+  assert.equal(a.max_completion_tokens, 900);
   assert.deepEqual({ ...a, messages: [] }, { ...b, messages: [] });
   assert.deepEqual(a.messages[1], b.messages[1]);
   assert.doesNotMatch(JSON.stringify(a), /Build [ABCD]|25:10|owl-last|candidate|regression\.test/);

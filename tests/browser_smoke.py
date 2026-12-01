@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 class JudgeSwitchTest(unittest.TestCase):
     def test_cancel_and_restore(self):
-        page_url = (Path(__file__).resolve().parents[1] / "index.html").as_uri()
+        page_url = Path(os.environ.get("FALSE_GREEN_DEMO", Path(__file__).resolve().parents[1] / "index.html")).resolve().as_uri()
         with sync_playwright() as playwright:
             with playwright.chromium.launch(channel="chrome") as browser:
                 for width in (1280, 375):
