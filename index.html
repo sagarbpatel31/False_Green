@@ -11,13 +11,19 @@
   <script defer src="src/boards.js"></script>
   <script defer src="src/experiment.js"></script>
   <script defer src="src/ui.js"></script>
+  <script defer src="fixtures/contract.js"></script>
+  <script defer src="fixtures/offline-proposals.js"></script>
+  <script defer src="fixtures/portland-report.js"></script>
+  <script defer src="src/challenge.js"></script>
+  <script defer src="src/lab.js"></script>
+  <script defer src="src/lab-ui.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to experiment</a>
   <header class="mast">
     <div class="shell mast-inner">
       <a class="wordmark" href="#main" aria-label="False Green home"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>False Green</a>
-      <nav aria-label="Experiment navigation"><a href="#boards">Boards</a><a href="#evidence">Evidence</a></nav>
+      <nav aria-label="Experiment navigation"><a href="#boards">Boards</a><a href="#lab">Test lab</a><a href="#portland">Portland</a></nav>
     </div>
   </header>
   <main class="shell" id="main">
@@ -69,7 +75,37 @@
         </div>
       </details>
     </section>
-    <footer><span>False Green</span><span>Fictional timetable · Portland local time</span></footer>
+    <section id="lab" class="lab-panel" aria-labelledby="lab-title">
+      <p class="eyebrow">Release experiment</p>
+      <div class="section-head"><h2 id="lab-title">Test a mystery build</h2></div>
+      <p class="lab-help">Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.</p>
+      <div class="lab-controls">
+        <label>Build<select id="lab-build"><option value="B">Build B</option><option value="C">Build C</option><option value="D">Build D</option><option value="A">Build A (control)</option></select></label>
+        <label>Experiment<select id="lab-preset"><option value="0">The last bus · offline example</option><option value="1">Exactly midnight · offline example</option></select></label>
+        <button type="button" id="lab-run">Run experiment</button>
+      </div>
+      <details><summary>Import a proposal<span class="chevron" aria-hidden="true"></span></summary>
+        <div class="detail-body"><label for="lab-file">Proposal or Ember receipt (.json, up to 64 KB)</label>
+        <input type="file" id="lab-file" accept=".json,application/json"><p id="import-status" role="status"></p></div>
+      </details>
+      <div id="lab-result" hidden>
+        <h3 id="lab-status" role="status"></h3><p id="lab-context"></p>
+        <table><caption class="sr">Proposed, expected and observed departures</caption><thead><tr><th>Friday service</th><th>Proposal</th><th>Expected</th><th>Build</th></tr></thead><tbody id="lab-rows"></tbody></table>
+        <p id="lab-reason"></p><p id="lab-clauses"></p>
+        <button id="lab-export" type="button" hidden>Download regression test (.py)</button>
+      </div>
+    </section>
+    <section id="portland" class="lab-panel" aria-labelledby="portland-title">
+      <p class="eyebrow">Public schedule replay</p>
+      <div class="section-head"><h2 id="portland-title">What disappears in Portland?</h2></div>
+      <p class="lab-help" id="replay-description"></p>
+      <div class="replay-grid"><div><strong id="replay-omissions"></strong><span>omitted stop departures</span></div><div><strong id="replay-routes"></strong><span>affected routes</span></div><div><strong id="replay-runtime"></strong><span>replay runtime</span></div></div>
+      <details><summary>Inspect the recorded run<span class="chevron" aria-hidden="true"></span></summary>
+        <div class="detail-body"><table><caption class="sr">Scheduled stop departures in each rider window</caption><thead><tr><th>Local date</th><th>Build A</th><th>Build B</th><th>Omitted</th></tr></thead><tbody id="replay-days"></tbody></table>
+          <p id="replay-provenance"></p><p><a id="replay-link">View measurement run ↗</a> · <a href="https://developer.trimet.org/GTFS.shtml">TriMet schedule source ↗</a></p></div>
+      </details>
+    </section>
+    <footer><span>False Green</span><span>Portland local time</span></footer>
   </main>
 </body>
 </html>

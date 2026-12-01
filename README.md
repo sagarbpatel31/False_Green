@@ -36,3 +36,42 @@ python3 tests/browser_smoke.py
 The two literal example labels in `fixtures/scenarios.js` are specified independently of the engines. They follow the GTFS [service-day definition](https://gtfs.org/documentation/schedule/reference/#term-definitions) and [calendar date exceptions](https://gtfs.org/documentation/schedule/reference/#calendar_datestxt). Both builds receive identical timetable data, query windows, and Friday exceptions. Neither receives the expected result.
 
 Build A searches the service dates that can contribute departures to the rider’s window. Build B has a deliberately seeded defect: it only searches from the query’s calendar date forward. Both operate on a fixed, minute-resolution timetable away from daylight-saving transitions. This milestone is deterministic and uses no Muse Ember credits.
+
+
+## Run the offline test lab
+
+Open **Test lab**, select a mystery build and run either authored example. Each pair changes only the removal of the Friday service date. A separate single-date calculation produces the expected outcomes. A proposal with a wrong prediction or missing applicable citation is labeled **Needs review**. A confirmed mismatch unlocks a Python regression test. From the repository root, run the downloaded test against its selected build and then the control:
+
+```sh
+python3 -m pytest /path/to/test_false_green.py
+FALSE_GREEN_BUILD=A python3 -m pytest /path/to/test_false_green.py
+```
+
+The first command should fail on the selected seeded build; the second should pass. The test calls the same JavaScript board engines through Node. Run `node tools/benchmark.cjs --sample` for the offline detection matrix. It reports seeded builds caught, flags on the control, and proposals needing review. These two authored cases test the harness; they do not measure Ember performance.
+
+## Portland replay
+
+The offline page includes a measured seven-day replay on TriMet's public schedule. The input feed hash, dates, local query window, counts and originating Actions run are available under **Inspect the recorded run**. Counts are scheduled stop departures with regular pickup. A single trip can contribute visits to several stops. The replay compares the intentionally faulty demo engine with the control. Frequency-based trips and blank departure times are excluded.
+
+To reproduce from the same archived ZIP (Python 3.11+ and Node 22):
+
+```sh
+python3 tools/portland.py /path/to/gtfs.zip --start 2026-11-30
+```
+
+The [public feed](https://developer.trimet.org/GTFS.shtml) changes over time. Match the SHA-256 digest before comparing numbers. The **Measure Portland replay** workflow can also measure a current feed; it uploads only an aggregate JSON report.
+
+## Ember request and receipt
+
+Inspect the full request locally with `node tools/ember.cjs`. Dry runs and CI never contact Meta. The prompt contains three public rules and the experiment interface. Engines, known proposals, fixtures, and expected labels are excluded. The adapter uses Meta's [structured output](https://dev.meta.ai/docs/structured-output) via the Chat Completions endpoint.
+
+Once credits are available, choose a new receipt file for each invocation. The examples below each perform **one** live request. Supply `MODEL_API_KEY` in the shell environment, outside the repository.
+
+```sh
+mkdir -p receipts
+node tools/ember.cjs --live --strategy paired --out receipts/paired-01.json
+node tools/ember.cjs --live --strategy basic --out receipts/basic-01.json
+node tools/benchmark.cjs receipts/paired-01.json receipts/basic-01.json
+```
+
+Both strategies use the same model, public input, output schema, and 900-token output cap. Import a completed receipt into the lab to inspect its proposed test. Receipts preserve available token usage and an estimated cost at the [published rates](https://dev.meta.ai/docs/pricing-rate-limits). Incomplete or unconfirmed attempts remain visible. The client sends no automatic retries.
