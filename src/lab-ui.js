@@ -1,35 +1,94 @@
 (() => {
   const el = id => document.getElementById(id);
-  const build = el("lab-build"), preset = el("lab-preset"), file = el("lab-file");
+  const build = el("lab-build"), preset = el("lab-preset"), file = el("lab-file"), domain = el("lab-domain");
+  const packs = {
+    transit: { lab: proposalLab, engines: challengeEngines, examples: offlineProposals, contract: transitContract },
+    csv: { lab: csvLab, engines: csvEngines, examples: csvExamples, contract: csvContract }
+  };
   let imported, latest;
   let importRevision = 0;
   function clearResult() {
     latest = undefined;
     el("lab-result").hidden = true;
     el("lab-export").hidden = true;
+    el("run-error").textContent = "";
+  }
+  function selectDomain(key) {
+    importRevision++;
+    clearResult();
+    imported = undefined;
+    domain.value = key;
+    const csv = key === "csv";
+    const options = packs[key].examples.map((p, i) => new Option(p.title + " · offline example", String(i)));
+    if (csv) options.push(new Option("Try your own address", "custom"));
+    preset.replaceChildren(...options);
+    build.value = "B";
+    file.value = "";
+    el("csv-custom").hidden = true;
+    el("import-status").textContent = "";
+    el("pack-help").textContent = csv
+      ? "One customer, one address. Change a space to a line break and see how many customers the importer creates."
+      : "Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.";
+    el("case-column").textContent = csv ? "Input" : "Friday service";
+  }
+  function getProposal(pack) {
+    if (preset.value === "imported") return imported;
+    if (preset.value !== "custom") return pack.examples[Number(preset.value)];
+    const left = el("csv-left").value, right = el("csv-right").value, separator = el("csv-separator").value;
+    const joiner = { newline: "\r\n", comma: ",", quote: '"' }[separator];
+    return { title: "Your address", left, right, separator, baseCount: 1, editedCount: 1,
+      decodedAddress: left + joiner + right, clauses: csvContract.clauses.map(c => c.id) };
+  }
+  function describeRecords(records) {
+    const lines = records.map(fields => fields.map(value => value.replaceAll("\r\n", " ↵ ")).join(" | "));
+    return records.length + (records.length === 1 ? " row\n" : " rows\n") + lines.join("\n");
+  }
+  function renderCsv(proposal, result) {
+    for (const [index, key] of ["csv-before", "csv-after"].entries()) {
+      el(key).textContent = result.cases[index].input.trimEnd();
+    }
+    const engine = csvEngines[build.value];
+    const passes = csvStartingCases.filter(c => JSON.stringify(engine(c.input)) === JSON.stringify(c.expected)).length;
+    el("csv-baseline").textContent = "Starting suite: " + passes + "/" + csvStartingCases.length + " checks passed.";
+    el("lab-rows").replaceChildren(...result.observations.map((c, i) => row([
+      i ? "Edited" : "Original", (i ? proposal.editedCount : proposal.baseCount) + " row(s)",
+      describeRecords(c.expected), describeRecords(c.actual)
+    ])));
+    if (result.status === "Needs review" && !result.citationGap) {
+      el("lab-reason").textContent = "Proposed edited address: " + JSON.stringify(proposal.decodedAddress) +
+        ". Compare the proposed count and address with the original customer.";
+    }
   }
   function run() {
-    const proposal = preset.value === "imported" ? imported : offlineProposals[Number(preset.value)];
-    const result = proposalLab.assess(proposal, challengeEngines[build.value]);
+    clearResult();
+    const pack = packs[domain.value];
+    let proposal, result;
+    try {
+      proposal = getProposal(pack);
+      result = pack.lab.assess(proposal, pack.engines[build.value]);
+    } catch (error) { el("run-error").textContent = error.message; return; }
     latest = result;
+    const csv = domain.value === "csv";
+    const source = preset.value === "imported" ? "Imported proposal" : preset.value === "custom" ? "Your example" : "Authored offline example";
     el("lab-status").textContent = result.status;
-    el("lab-context").textContent = proposal.title + " · " + (preset.value === "imported" ? "Imported proposal" : "Authored offline example") +
-      " · Build " + build.value + " · Friday " + proposal.departure + " · query " + result.cases[0].query.replace("T", " ") +
-      " · " + proposal.windowMinutes + " min";
-    el("lab-rows").replaceChildren(...result.observations.map(c => row([
+    el("lab-context").textContent = proposal.title + " · " + source + " · Build " + build.value +
+      (csv ? "" : " · Friday " + proposal.departure + " · query " + result.cases[0].query.replace("T", " ") + " · " + proposal.windowMinutes + " min");
+    el("lab-reason").textContent = result.status === "Needs review" ?
+      (result.citationGap ? "The proposal omits a required clause." : "The prediction conflicts with the independent expected result.") :
+      (csv ? "Expected records come from the customer data before it was encoded as CSV." :
+        "The expected column is calculated from the single service date and query window.");
+    el("csv-inputs").hidden = !csv;
+    if (csv) renderCsv(proposal, result);
+    else el("lab-rows").replaceChildren(...result.observations.map(c => row([
       c.cancelFriday ? "Cancelled" : "Runs", (c.cancelFriday ? proposal.cancelled : proposal.running) ? "Present" : "Absent",
       describeDeparture(c.expected), describeDeparture(c.actual)
     ])));
-    el("lab-reason").textContent = result.status === "Needs review" ?
-      (result.citationGap ? "The proposal omits a required clause." : "The prediction conflicts with the independent schedule calculation.") :
-      "The expected column is calculated from the single service date and query window.";
     el("lab-clauses").replaceChildren("Cited rules · ");
     proposal.clauses.forEach((id, i) => {
-      const clause = transitContract.clauses.find(c => c.id === id);
+      const clause = pack.contract.clauses.find(c => c.id === id);
       const node = document.createElement(clause.url ? "a" : "span");
       if (clause.url) node.href = clause.url;
-      node.textContent = id;
-      node.title = clause.rule;
+      node.textContent = id; node.title = clause.rule;
       if (i) el("lab-clauses").append(" · ");
       el("lab-clauses").append(node);
     });
@@ -37,7 +96,11 @@
     el("lab-result").hidden = false;
   }
   build.addEventListener("change", clearResult);
-  preset.addEventListener("change", () => { importRevision++; clearResult(); });
+  domain.addEventListener("change", () => selectDomain(domain.value));
+  preset.addEventListener("change", () => {
+    importRevision++; clearResult(); el("csv-custom").hidden = preset.value !== "custom";
+  });
+  el("csv-custom").addEventListener("input", clearResult);
   el("lab-run").addEventListener("click", run);
   file.addEventListener("change", async () => {
     const selected = file.files[0];
@@ -49,27 +112,28 @@
       const data = JSON.parse(await selected.text());
       if (rev !== importRevision) return;
       if (data?.status && data.status !== "received") throw Error("Receipt contains no completed proposal.");
-      const valid = proposalLab.validate(data?.proposal ?? data);
-      imported = valid;
+      if (data?.domain && data.domain !== domain.value) throw Error("Choose the matching specification before importing this receipt.");
+      imported = packs[domain.value].lab.validate(data?.proposal ?? data);
       if (!preset.querySelector('[value="imported"]')) preset.add(new Option("Imported proposal", "imported"));
-      preset.value = "imported";
-      el("import-status").textContent = "Loaded " + valid.title + ".";
+      preset.value = "imported"; el("csv-custom").hidden = true;
+      el("import-status").textContent = "Loaded " + imported.title + ".";
       run();
     } catch (error) {
       if (rev !== importRevision) return;
-      imported = undefined;
-      preset.querySelector('[value="imported"]')?.remove();
-      preset.value = "0";
+      imported = undefined; preset.querySelector('[value="imported"]')?.remove(); preset.value = "0";
+      el("csv-custom").hidden = true;
       el("import-status").textContent = "Could not load proposal. " + error.message;
     } finally { if (rev === importRevision) file.value = ""; }
   });
   el("lab-export").addEventListener("click", () => {
     if (!latest || latest.status !== "Confirmed mismatch") return;
-    const url = URL.createObjectURL(new Blob([proposalLab.regression(latest, build.value)], { type: "text/plain" }));
+    const text = packs[domain.value].lab.regression(latest, build.value);
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const link = document.createElement("a");
-    link.href = url; link.download = "test_false_green.py"; link.click();
+    link.href = url; link.download = domain.value === "csv" ? "test_csv_import.py" : "test_false_green.py"; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+  selectDomain(location.hash === "#csv" ? "csv" : "transit");
   const r = portlandReport;
   el("replay-description").textContent = "Build B on TriMet’s published schedule, " + r.days[0].date + " through " +
     r.days.at(-1).date + ". Each day covers " + r.window + " AM. Counts include each scheduled stop with regular pickup.";

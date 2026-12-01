@@ -1,0 +1,64 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { csvLab } = require("../src/csv-lab");
+const { csvEngines } = require("../src/csv-importers");
+const { csvExamples, csvStartingCases } = require("../fixtures/csv-examples");
+const { benchmark } = require("../tools/benchmark.cjs");
+const { request, generate } = require("../tools/ember.cjs");
+
+test("all four CSV builds pass every starting check", () => {
+  for (const engine of Object.values(csvEngines))
+    for (const c of csvStartingCases) assert.deepEqual(engine(c.input), c.expected);
+});
+
+test("a quoted newline alone changes Build B's record count", () => {
+  const p = csvExamples[0];
+  const { observations: [before, after] } = csvLab.assess(p, csvEngines.B);
+  assert.deepEqual(before.actual, [["1001", "18 Cedar St Suite 4"]]);
+  assert.deepEqual(after.actual, [["1001", "18 Cedar St"], ["Suite 4"]]);
+  assert.deepEqual(after.expected, [["1001", "18 Cedar St\r\nSuite 4"]]);
+});
+
+test("exact fields reveal corruption even when record counts agree", () => {
+  const { observations: [a, b] } = csvLab.assess(csvExamples[1], csvEngines.C);
+  assert.equal(a.match, true);
+  assert.equal(b.actual.length, b.expected.length);
+  assert.equal(b.match, false);
+  assert.equal(b.actual[0][1], "Door height 72 clearance");
+  assert.equal(b.expected[0][1], 'Door height 72" clearance');
+  assert.equal(csvLab.assess(csvExamples[2], csvEngines.D).observations[1].actual[0].length, 3);
+});
+
+test("CSV benchmark isolates each defect and keeps the correct control clear", () => {
+  const results = benchmark(csvExamples.map(proposal => ({ source: "authored", domain: "csv", status: "received", proposal })), "csv");
+  assert.deepEqual(results.flaggedSeededBuilds, ["B", "C", "D"]);
+  assert.equal(results.controlFlags, 0);
+  assert.equal(results.needsReview, 0);
+  assert.equal(results.findings.filter(r => r.status === "Confirmed mismatch").length, 3);
+});
+
+test("uncited interactions and wrong cell predictions require review", () => {
+  for (const patch of [{ decodedAddress: "Wrong" }, { baseCount: 2 }, { left: 'A "quote"', clauses: ["csv-record", "csv-quoted-field"] }]) {
+    const r = csvLab.assess({ ...csvExamples[0], ...patch }, csvEngines.B);
+    assert.equal(r.status, "Needs review"); assert.throws(() => csvLab.regression(r, "B"));
+  }
+  for (const bad of [{separator: "abc"}, {left: ""}, {right: "a\nb"}, {baseCount: true}, {clauses:["csv-record","csv-record"]}, {extra: null}])
+    assert.throws(() => csvLab.validate({...csvExamples[0], ...bad}));
+});
+
+test("CSV adapter dry-runs and mock receipts use the public contract and the shared token cap", async () => {
+  const dry = JSON.parse(execFileSync(process.execPath, ["tools/ember.cjs", "--domain", "csv"]));
+  assert.equal(dry.modelCalls, 0);
+  const a = request("paired", "csv"), b = request("basic", "csv");
+  assert.deepEqual(a.messages[1], b.messages[1]);
+  assert.deepEqual(a.response_format, b.response_format);
+  assert.equal(a.max_completion_tokens, b.max_completion_tokens);
+  assert.doesNotMatch(a.messages[1].content, /18 Cedar|Build [ABCD]|Suite 4|split-physical-lines/);
+  const receipt = await generate(a, "paired", "fake-key", async () => ({ok:true,status:200,json:async()=>({
+    choices:[{finish_reason:"stop",message:{content:JSON.stringify(csvExamples[0])}}],
+    usage:{prompt_tokens:100, completion_tokens:12}
+  })}));
+  assert.equal(receipt.status, "received"); assert.equal(receipt.domain, "csv");
+  assert.equal(benchmark([receipt], "csv").flaggedSeededBuilds[0], "B");
+});

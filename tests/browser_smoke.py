@@ -69,6 +69,33 @@ class JudgeSwitchTest(unittest.TestCase):
                         expect(page.locator("#lab-export")).to_be_hidden()
                         page.get_by_text("Inspect the recorded run").click()
                         expect(page.locator("#replay-days tr")).to_have_count(7)
+                        page.locator("#lab-domain").select_option("csv")
+                        page.locator("#lab-run").click()
+                        expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
+                        expect(page.locator("#csv-baseline")).to_have_text("Starting suite: 4/4 checks passed.")
+                        edited = page.locator("#lab-rows tr").nth(1)
+                        expect(edited.locator("td").last).to_contain_text("2 rows")
+                        page.locator("#lab-preset").select_option("custom")
+                        page.locator("#csv-left").fill("O'Brien, 18 Cedar")
+                        page.locator("#csv-right").fill('Apt "B"')
+                        page.locator("#lab-run").click()
+                        expect(page.locator("#csv-after")).to_contain_text('Apt ""B""')
+                        with page.expect_download() as download_info:
+                            page.locator("#lab-export").click()
+                        with tempfile.TemporaryDirectory() as tmp:
+                            output = Path(tmp) / "test_csv_import.py"
+                            download_info.value.save_as(output)
+                            check_csv = runpy.run_path(str(output))["test_csv_contract"]
+                            with patch.dict(os.environ, {"FALSE_GREEN_BUILD": "B"}), self.assertRaises(AssertionError):
+                                check_csv()
+                            with patch.dict(os.environ, {"FALSE_GREEN_BUILD": "A"}):
+                                check_csv()
+                        page.locator("#csv-left").fill("")
+                        page.locator("#lab-run").click()
+                        expect(page.locator("#run-error")).to_contain_text("Address fragments")
+                        expect(page.locator("#lab-export")).to_be_hidden()
+                        page.locator("#lab-domain").select_option("transit")
+                        expect(page.locator("#lab-preset option")).to_have_count(2)
                         self.assertLessEqual(page.locator("body").evaluate("el => el.scrollWidth"), width)
                         self.assertEqual(errors, [])
                         page.close()

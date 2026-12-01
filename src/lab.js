@@ -1,6 +1,7 @@
 // Validate and score data-only proposals. The independent expected result is
 // derived on a one-date number line. It never invokes a board or uses model votes.
 const proposalLab = (() => {
+  const shared = typeof module !== "undefined" ? require("./findings").findings : findings;
   const keys = ["title", "departure", "queryMinute", "windowMinutes", "running", "cancelled", "clauses"];
   const clauseIds = ["service-day", "service-removal", "query-window"];
   const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
@@ -45,29 +46,10 @@ const proposalLab = (() => {
     });
     const citationGap = !p.clauses.includes("query-window") || !p.clauses.includes("service-removal") ||
       (h >= 24 && !p.clauses.includes("service-day"));
-    let status = "No mismatch in this pair";
-    if (citationGap || p.running !== inWindow || p.cancelled) status = "Needs review";
-    else if (observations.some(c => !c.match)) status = "Confirmed mismatch";
+    const status = shared.verdict(p.running === inWindow && !p.cancelled, citationGap, observations);
     return { status, observations, feed, cases, citationGap };
   }
 
-  function regression(result, build) {
-    if (result.status !== "Confirmed mismatch" || !["A", "B", "C", "D"].includes(build))
-      throw Error("Only a confirmed finding can be exported.");
-    // Only locally constructed data enters the executable file. The title and
-    // other model-provided prose are deliberately omitted.
-    const payload = JSON.stringify({ feed: result.feed, cases: result.cases }, null, 2);
-    return [
-      '"""False Green regression. Run from the repository root with python -m pytest."""',
-      'import json', 'import os', 'import subprocess', '',
-      "CASE = json.loads('''" + payload + "''')", '',
-      'def test_departure_contract():',
-      '    build = os.environ.get("FALSE_GREEN_BUILD", "' + build + '")',
-      '    proc = subprocess.run(["node", "tools/evaluate.cjs", build],',
-      '                          input=json.dumps(CASE), text=True, capture_output=True, check=True)',
-      '    assert json.loads(proc.stdout) == [case["expected"] for case in CASE["cases"]]', ''
-    ].join("\n");
-  }
-  return { validate, assess, regression };
+  return { validate, assess, regression: shared.regression };
 })();
 if (typeof module !== "undefined") module.exports = { proposalLab };

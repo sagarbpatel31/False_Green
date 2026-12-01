@@ -117,3 +117,10 @@ footer { color: var(--muted); padding: 22px 0; font: 11px var(--mono); }
   .replay-grid div { padding: 7px; } .lab-panel td, .lab-panel th { padding: 7px 4px; }
   #lab-result { padding: 9px; } nav { gap: 10px; } nav a { font-size: 12px; }
 }
+.csv-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin: 12px 0; }
+.csv-pair h4 { margin: 0 0 5px; font-size: 13px; }
+.csv-pair pre { background: var(--paper); padding: 10px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); }
+#lab-rows td { white-space: pre-line; overflow-wrap: anywhere; }
+#csv-custom input { padding: 9px; border: 1px solid var(--line); border-radius: 4px; font: inherit; max-width: 100%; }
+#run-error:empty { margin: 0; }
+@media (max-width: 550px) { .csv-pair { grid-template-columns: 1fr; } }

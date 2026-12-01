@@ -77,3 +77,17 @@ node tools/benchmark.cjs receipts/paired-01.json receipts/basic-01.json
 ```
 
 Both strategies use the same model, public input, output schema, and 900-token output cap. Import a completed receipt into the lab to inspect its proposed test. Receipts preserve available token usage and an estimated cost at the [published rates](https://dev.meta.ai/docs/pricing-rate-limits). Incomplete or unconfirmed attempts remain visible. The client sends no automatic retries.
+
+## CSV importer experiment
+
+In **Test lab**, choose **CSV imports**, **Build B**, and **An apartment on the next line**. Both the original and edited CSV encode one customer. The edited file replaces the space between the street and apartment with a CRLF inside the quoted address. Build B invents a second row. Build C drops escaped quotation marks and Build D splits on quoted commas. All four importers pass the same four starting checks. The control supports the well-formed, header-bearing CSV used by this experiment.
+
+Select **Try your own address** to make a fresh pair. The original customer data supplies the independent label before serialization. Confirmed mismatches export a pytest regression. Run it from the checkout, with Node available, and use `FALSE_GREEN_BUILD=A` to replay against the control. The harness, review rules, receipt format and exporter are shared with transit.
+
+```sh
+node tools/benchmark.cjs --sample --domain csv
+node tools/ember.cjs --domain csv --strategy paired
+python3 tests/csv_differential.py
+```
+
+The first command scores authored samples, the second prints the offline Muse request, and the third checks 144 valid files against Python's standard CSV reader. The cases cover empty values, spaces, commas, quotes, multiline addresses, quoted fields, and final line endings. For a future credited run, the same adapter accepts `--domain csv` with the existing live flags. CSV and transit receipts are scored separately. The format rules come from [RFC 4180 section 2](https://datatracker.ietf.org/doc/html/rfc4180#section-2).

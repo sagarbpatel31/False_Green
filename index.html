@@ -15,6 +15,11 @@
   <script defer src="fixtures/offline-proposals.js"></script>
   <script defer src="fixtures/portland-report.js"></script>
   <script defer src="src/challenge.js"></script>
+  <script defer src="src/findings.js"></script>
+  <script defer src="fixtures/csv-contract.js"></script>
+  <script defer src="fixtures/csv-examples.js"></script>
+  <script defer src="src/csv-importers.js"></script>
+  <script defer src="src/csv-lab.js"></script>
   <script defer src="src/lab.js"></script>
   <script defer src="src/lab-ui.js"></script>
 </head>
@@ -78,19 +83,30 @@
     <section id="lab" class="lab-panel" aria-labelledby="lab-title">
       <p class="eyebrow">Release experiment</p>
       <div class="section-head"><h2 id="lab-title">Test a mystery build</h2></div>
-      <p class="lab-help">Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.</p>
+      <p class="lab-help" id="pack-help">Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.</p>
       <div class="lab-controls">
+        <label id="csv">Specification<select id="lab-domain"><option value="transit">Transit schedules</option><option value="csv">CSV imports</option></select></label>
         <label>Build<select id="lab-build"><option value="B">Build B</option><option value="C">Build C</option><option value="D">Build D</option><option value="A">Build A (control)</option></select></label>
         <label>Experiment<select id="lab-preset"><option value="0">The last bus · offline example</option><option value="1">Exactly midnight · offline example</option></select></label>
         <button type="button" id="lab-run">Run experiment</button>
       </div>
+      <div id="csv-custom" hidden>
+        <div class="lab-controls">
+          <label>Street address<input id="csv-left" value="18 Cedar St" maxlength="60"></label>
+          <label>Apartment or unit<input id="csv-right" value="Suite 4" maxlength="60"></label>
+          <label>Change the space to<select id="csv-separator"><option value="newline">Line break</option><option value="comma">Comma</option><option value="quote">Double quote</option></select></label>
+        </div>
+      </div>
+      <p class="lab-help" role="status" id="run-error"></p>
       <details><summary>Import a proposal<span class="chevron" aria-hidden="true"></span></summary>
         <div class="detail-body"><label for="lab-file">Proposal or Ember receipt (.json, up to 64 KB)</label>
         <input type="file" id="lab-file" accept=".json,application/json"><p id="import-status" role="status"></p></div>
       </details>
       <div id="lab-result" hidden>
         <h3 id="lab-status" role="status"></h3><p id="lab-context"></p>
-        <table><caption class="sr">Proposed, expected and observed departures</caption><thead><tr><th>Friday service</th><th>Proposal</th><th>Expected</th><th>Build</th></tr></thead><tbody id="lab-rows"></tbody></table>
+        <div id="csv-inputs" hidden><div class="csv-pair"><div><h4>Original CSV</h4><pre id="csv-before"></pre></div><div><h4>Edited CSV</h4><pre id="csv-after"></pre></div></div>
+        <p id="csv-baseline"></p></div>
+        <table><caption class="sr">Proposed, expected and observed departures</caption><thead><tr><th id="case-column">Friday service</th><th>Proposal</th><th>Expected</th><th>Build</th></tr></thead><tbody id="lab-rows"></tbody></table>
         <p id="lab-reason"></p><p id="lab-clauses"></p>
         <button id="lab-export" type="button" hidden>Download regression test (.py)</button>
       </div>
