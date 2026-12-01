@@ -67,16 +67,15 @@ The [public feed](https://developer.trimet.org/GTFS.shtml) changes over time. Ma
 
 Inspect the full request locally with `node tools/ember.cjs`. Dry runs and CI never contact Meta. The prompt contains three public rules and the experiment interface. Engines, known proposals, fixtures, and expected labels are excluded. The adapter uses Meta's [structured output](https://dev.meta.ai/docs/structured-output) via the Chat Completions endpoint.
 
-Once credits are available, choose a new receipt file for each invocation. The examples below each perform **one** live request. Supply `MODEL_API_KEY` in the shell environment, outside the repository.
+With `MODEL_API_KEY` saved in the checkout’s ignored `.env` file, run one transit trial from the repository root. This makes two sequential requests, one per strategy. Each invocation creates a new folder under `receipts/`, prints the estimated cost of each request, and scores each usable proposal against the control and three seeded builds.
 
 ```sh
-mkdir -p receipts
-node tools/ember.cjs --live --strategy paired --out receipts/paired-01.json
-node tools/ember.cjs --live --strategy basic --out receipts/basic-01.json
-node tools/benchmark.cjs receipts/paired-01.json receipts/basic-01.json
+node --env-file=.env tools/ember.cjs --live --compare
 ```
 
-Both strategies use the same model, public input, output schema, and 900-token output cap. Import a completed receipt into the lab to inspect its proposed test. Receipts preserve available token usage and an estimated cost at the [published rates](https://dev.meta.ai/docs/pricing-rate-limits). Incomplete or unconfirmed attempts remain visible. The client sends no automatic retries.
+Use `--compare` without `--live` to inspect both requests offline. To make a single request, use `--live --strategy paired --out receipts/paired-01.json` with a fresh output path in an existing directory. Use `node tools/benchmark.cjs <receipt paths...>` to rescore saved attempts offline.
+
+Both strategies use the same model, public input, output schema, low reasoning effort and 4,096-token completion limit. Ember counts internal reasoning and visible output toward this limit. The receipt includes the settings, available finish reason, proposal text length, token usage and estimated cost at the [published rates](https://dev.meta.ai/docs/pricing-rate-limits). The comparison continues after an incomplete proposal and exits with a failure status if either attempt is unusable. The client sends no automatic retries. Import a completed receipt into the lab to inspect its proposed test.
 
 ## CSV importer experiment
 
