@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5ef">
+  <title>The missing last bus · False Green</title>
+  <link rel="stylesheet" href="src/styles.css">
+  <script defer src="fixtures/timetable.js"></script>
+  <script defer src="fixtures/scenarios.js"></script>
+  <script defer src="src/boards.js"></script>
+  <script defer src="src/experiment.js"></script>
+  <script defer src="src/ui.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to experiment</a>
+  <header class="mast">
+    <div class="shell mast-inner">
+      <a class="wordmark" href="#main" aria-label="False Green home"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>False Green</a>
+      <nav aria-label="Experiment navigation"><a href="#boards">Boards</a><a href="#evidence">Evidence</a></nav>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <div class="intro">
+      <div><p class="eyebrow"><span class="signal" aria-hidden="true"></span> GTFS schedule experiment</p>
+        <h1>The missing<br>last bus<span>.</span></h1>
+        <p class="lede">Two departure boards passed the same tests. Which one would you trust at 1:05 in the morning?</p>
+      </div>
+      <aside class="ticket" aria-label="Rider query">
+        <div class="ticket-head"><span>Rider query</span><span>Portland, OR</span></div>
+        <div class="ticket-time"><time datetime="2026-11-28T01:05:00-08:00">01:05 <small>AM</small></time></div>
+        <div class="ticket-date">Saturday, November 28, 2026</div>
+        <div class="ticket-foot"><span class="route-tag">N8</span><span>Union Station <b aria-hidden="true">→</b> St. Johns</span></div>
+      </aside>
+    </div>
+    <noscript>This experiment runs locally in JavaScript. Enable JavaScript to run the boards.</noscript>
+    <section id="boards" aria-labelledby="boards-title">
+      <div class="section-head"><h2 id="boards-title">Departure boards</h2><span class="meta">30-minute window</span></div>
+      <div id="board-list" class="board-list"></div>
+    </section>
+    <template id="board-template">
+      <article class="board">
+        <header class="board-head"><h3><span class="board-mark" aria-hidden="true"></span><span class="build"></span></h3><span class="test-count"></span></header>
+        <div class="board-body"><div class="screen-label">Next departure</div>
+          <div class="readout"><strong class="departure"></strong><span class="meridiem"></span></div>
+          <div class="trip-message"></div>
+        </div>
+      </article>
+    </template>
+    <section class="control" aria-labelledby="control-title">
+      <div><p class="eyebrow">Judge control</p><h2 id="control-title"><label for="cancel-friday">Cancel Friday service</label></h2>
+        <p id="control-hint">Apply a calendar exception to the Friday schedule. The rider’s Saturday query stays fixed.</p>
+      </div>
+      <div class="switch-row"><span aria-hidden="true" id="switch-state">Off</span>
+        <input type="checkbox" role="switch" id="cancel-friday" aria-describedby="control-hint">
+      </div>
+    </section>
+    <section id="evidence" aria-labelledby="evidence-title">
+      <div class="section-head"><h2 id="evidence-title">Test evidence</h2><span class="meta" id="agreement" aria-live="polite" aria-atomic="true"></span></div>
+      <details id="case-detail"><summary>Inspect the expected departure<span class="chevron" aria-hidden="true"></span></summary>
+        <div class="detail-body"><p id="case-reason"></p>
+          <table><caption class="sr">Expected and observed results for the selected case</caption><thead><tr><th>Source</th><th>Departure</th><th>Result</th></tr></thead><tbody id="case-results"></tbody></table>
+          <p class="citations">GTFS reference <a href="https://gtfs.org/documentation/schedule/reference/#term-definitions">Service day ↗</a> <a href="https://gtfs.org/documentation/schedule/reference/#calendar_datestxt">Calendar exceptions ↗</a></p>
+        </div>
+      </details>
+      <details><summary>Inspect the green starting suite<span class="chevron" aria-hidden="true"></span></summary>
+        <div class="detail-body"><p>Both builds run these six fixed checks. The overnight cases above are scored separately.</p>
+          <table><caption class="sr">Starting tests by build</caption><thead><tr><th>Check</th><th>Build A</th><th>Build B</th></tr></thead><tbody id="suite-results"></tbody></table>
+        </div>
+      </details>
+    </section>
+    <footer><span>False Green</span><span>Fictional timetable · Portland local time</span></footer>
+  </main>
+</body>
+</html>
