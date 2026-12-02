@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { csvLab } = require("../src/csv-lab");
+const { csvCheckScript } = require("../src/csv-check");
 const { csvEngines } = require("../src/csv-importers");
 const { csvExamples, csvStartingCases } = require("../fixtures/csv-examples");
 const { recordedCsvTrial } = require("../fixtures/recorded-csv");
@@ -71,6 +72,22 @@ test("local variants deduplicate shared inputs and exclude rejected seeds", () =
   for (const v of variants) assert.deepEqual(v.proposal.clauses, p.clauses);
   const alreadyTried = { ...seed, proposal: { ...variants[0].proposal, editedCount: 2 } };
   assert.deepEqual(csvLab.separatorVariants([...records, alreadyTried]).map(v => v.proposal.separator), ["quote"]);
+});
+
+test("portable inputs retain Ember and local check names when the input bytes repeat", () => {
+  const inputs = csvLab.suiteInputs(recordedCsvTrial);
+  assert.equal(inputs.length, 8);
+  assert.equal(new Set(inputs.map(c => c.input)).size, 8);
+  const names = inputs.flatMap(c => c.checks);
+  assert.equal(names.filter(n => n.startsWith("ember/")).length, 4);
+  assert.equal(names.filter(n => n.startsWith("local/")).length, 8);
+  assert.equal(new Set(names).size, 12);
+  const multiline = inputs.find(c => c.checks.includes("ember/paired/newline/edited"));
+  assert.equal(multiline.input, 'id,address\r\n1001,"left\r\nright"\r\n');
+  assert.deepEqual(multiline.expected, [["1001", "left\r\nright"]]);
+  const bad = { ...recordedCsvTrial[0], proposal: { ...recordedCsvTrial[0].proposal, editedCount: 2 } };
+  assert.deepEqual(csvLab.suiteInputs([bad, { status: "incomplete" }]), []);
+  assert.throws(() => csvCheckScript([]), /no verified CSV proposals/);
 });
 
 test("batch replay measures inserted rows separately from damaged customer records", () => {

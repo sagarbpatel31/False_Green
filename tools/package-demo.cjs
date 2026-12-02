@@ -34,9 +34,16 @@ function packageDemo(csvReceipts) {
 }
 
 if (require.main === module) {
-  const { values } = require("node:util").parseArgs({ options: { "csv-trial": { type: "string" } } });
+  const { values } = require("node:util").parseArgs({ options: { "csv-trial": { type: "string" }, "csv-check": { type: "boolean" } } });
   const dir = values["csv-trial"];
   const receipts = dir && ["paired", "basic"].map(s => JSON.parse(fs.readFileSync(path.join(dir, s + ".json"), "utf8")));
-  process.stdout.write(packageDemo(receipts));
+  if (values["csv-check"]) {
+    const { csvLab } = require("../src/csv-lab");
+    const { csvCheckScript } = require("../src/csv-check");
+    const trial = receipts ? csvTrialData(receipts) : require("../fixtures/recorded-csv").recordedCsvTrial;
+    process.stdout.write(csvCheckScript(csvLab.suiteInputs(trial)));
+  } else {
+    process.stdout.write(packageDemo(receipts));
+  }
 }
 module.exports = { packageDemo, csvTrialData };

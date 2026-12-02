@@ -5,6 +5,8 @@ import itertools
 import json
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +55,41 @@ class CsvDifferentialTest(unittest.TestCase):
         run = subprocess.run(["node", "tools/evaluate.cjs", "A"], cwd=ROOT, check=True,
                              text=True, capture_output=True, input=json.dumps({"domain": "csv", "cases": cases}))
         self.assertEqual(json.loads(run.stdout), expected)
+
+
+class PortableImporterCheckTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.script = self.folder / "check csv import.py"
+        self.script.write_bytes(subprocess.check_output(
+            ["node", "tools/package-demo.cjs", "--csv-check"], cwd=ROOT))
+
+    def run_check(self, *args):
+        return subprocess.run([sys.executable, str(self.script), *args], cwd=self.folder,
+                              capture_output=True, text=True)
+
+    def test_standalone_reference_and_adapter(self):
+        for args in (["--reference"], ["--", "node", str(ROOT / "tools/evaluate.cjs"), "A", "--csv-stdin"]):
+            result = self.run_check(*args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("8/8 distinct CSV inputs passed (12 checks)", result.stdout)
+
+        for build, label in (("B", "ember/paired/newline/edited"),
+                             ("C", "ember/basic/quote/edited"), ("D", "local/paired/comma/edited")):
+            result = self.run_check("--", "node", str(ROOT / "tools/evaluate.cjs"), build, "--csv-stdin")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("MISMATCH " + label, result.stdout)
+            self.assertIn("6/8 distinct CSV inputs passed", result.stdout)
+
+    def test_adapter_errors_are_distinct_from_wrong_rows(self):
+        for program in ('print("unfinished")', 'print("[1]")', 'raise SystemExit(3)'):
+            result = self.run_check("--", sys.executable, "-c", program)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("ADAPTER ERROR", result.stderr)
+            self.assertNotIn("MISMATCH", result.stdout)
+        self.assertEqual(self.run_check().returncode, 2)
 
 
 if __name__ == "__main__":

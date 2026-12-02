@@ -22,6 +22,7 @@
   <script defer src="fixtures/recorded-csv.js"></script>
   <script defer src="src/csv-importers.js"></script>
   <script defer src="src/csv-lab.js"></script>
+  <script defer src="src/csv-check.js"></script>
   <script defer src="src/lab.js"></script>
   <script defer src="src/lab-ui.js"></script>
 </head>
@@ -93,6 +94,15 @@
             <p>Keep Ember’s address fragments and try the other allowed separators. Each expected address comes from the original customer record.</p>
             <p id="sweep-summary" role="status"></p>
             <table id="sweep-table" hidden><caption class="sr">Locally generated separator variants</caption><thead><tr><th>From prompt</th><th>Separator</th><th>Builds caught</th><th>Replay</th></tr></thead><tbody id="sweep-rows"></tbody></table>
+          </div>
+        </details>
+        <details id="csv-own-importer" hidden><summary>Check your own CSV importer<span class="chevron" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <p id="csv-check-count"></p>
+            <p>Run <code>python3 check_csv_import.py --reference</code> to try Python’s CSV reader.
+              To test your importer, replace <code>--reference</code> with <code>--</code> and its adapter command.
+              The adapter reads one CSV from standard input and prints the data rows as JSON arrays of strings, excluding the header.</p>
+            <button type="button" id="csv-check-export">Download importer check (.py)</button>
           </div>
         </details>
       </div>

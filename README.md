@@ -104,3 +104,23 @@ python3 tests/csv_differential.py
 The first command scores authored samples, the second prints the offline Muse request, and the third checks 144 valid files against Python's standard CSV reader. The cases cover empty values, spaces, commas, quotes, multiline addresses, quoted fields, and final line endings. To run a matched two-call Ember trial, use `node --env-file=.env tools/ember.cjs --live --domain csv --compare`. Both prompts receive the same CSV contract, schema and token limit. In the lab, choose **CSV imports** and **Import a proposal** to replay a completed receipt. The format rules come from [RFC 4180 section 2](https://datatracker.ietf.org/doc/html/rfc4180#section-2).
 
 Each new CSV comparison also saves a portable `False-Green.html` beside its receipts. Open it to see both prompt outcomes, control verdicts and estimated costs. Its experiment menu includes every usable response from that trial. To package an earlier CSV comparison offline, run `node tools/package-demo.cjs --csv-trial receipts/<trial-directory> > trial.html`.
+
+### Check your own importer
+
+Choose **Check your own CSV importer → Download importer check (.py)** in the CSV lab. The Python file contains the verified trial inputs, their independently labeled rows, and the origin of each check. It runs outside the checkout with Python 3.8 or later. The recorded trial has 12 original/edited checks covering eight distinct CSV files. The runner sends each distinct input once.
+
+```sh
+python3 check_csv_import.py --reference
+python3 check_csv_import.py -- python3 my_importer_adapter.py
+```
+
+An adapter gets one UTF-8 CSV file on standard input, including its header and original CRLF bytes. It writes a JSON array of data rows to standard output, with every field represented as a string and the header excluded. A mismatch prints the input, expected rows, and observed rows. Exit code 0 means all inputs passed, 1 means data differed, and 2 means the adapter or invocation failed. Each adapter invocation has a ten-second timeout.
+
+To try a known failure from the repository:
+
+```sh
+node tools/package-demo.cjs --csv-check > check_csv_import.py
+python3 check_csv_import.py -- node tools/evaluate.cjs D --csv-stdin
+```
+
+The same export accepts `--csv-trial receipts/<trial-directory>` to use another recorded comparison. Proposals that require review are excluded.

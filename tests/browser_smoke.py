@@ -32,6 +32,15 @@ class JudgeSwitchTest(unittest.TestCase):
                 expect(page.locator("#lab-domain")).to_have_value("csv")
                 expect(page.locator("#csv-trial-rows tr").first.locator("td").first).to_have_text("D")
                 expect(page.locator("#csv-trial-rows tr").last).to_contain_text("Needs review")
+                page.get_by_text("Check your own CSV importer", exact=True).click()
+                expect(page.locator("#csv-check-count")).to_contain_text("6 checks from this trial using 4 distinct CSV inputs")
+                with page.expect_download() as download_info:
+                    page.get_by_role("button", name="Download importer check (.py)").click()
+                output = folder / "from-browser.py"
+                download_info.value.save_as(output)
+                summary = subprocess.check_output(["python3", str(output), "--reference"], cwd=folder, text=True)
+                self.assertIn("4/4 distinct CSV inputs passed (6 checks)", summary)
+                self.assertNotIn("ember/basic", summary)
                 expect(page.locator("#lab-build")).to_have_value("D")
                 expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
                 page.get_by_role("button", name="Replay import").click()

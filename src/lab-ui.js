@@ -26,6 +26,11 @@
     return row([r.strategy, control === "Needs review" ? "Needs review" : hits.join(", ") || "None", control, costLabel(r.estimatedUsd)]);
   });
   el("csv-trial-rows").replaceChildren(...trialRows);
+  const suiteInputs = csvLab.suiteInputs(recordedCsvTrial);
+  el("csv-own-importer").hidden = !suiteInputs.length;
+  const checkCount = suiteInputs.reduce((total, input) => total + input.checks.length, 0);
+  el("csv-check-count").textContent = "Replay " + checkCount + " checks from this trial using " + suiteInputs.length +
+    " distinct CSV inputs. The download runs offline with Python 3.";
   let imported, latest;
   let importRevision = 0;
   function variantOption(id, v) {
@@ -216,13 +221,19 @@
       el("import-status").textContent = "Could not load proposal. " + error.message;
     } finally { if (rev === importRevision) file.value = ""; }
   });
-  el("lab-export").addEventListener("click", () => {
-    if (!latest || latest.status !== "Confirmed mismatch") return;
-    const text = packs[domain.value].lab.regression(latest, build.value);
+  function downloadPython(text, filename) {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const link = document.createElement("a");
-    link.href = url; link.download = domain.value === "csv" ? "test_csv_import.py" : "test_false_green.py"; link.click();
+    link.href = url; link.download = filename; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  el("csv-check-export").addEventListener("click", () => {
+    downloadPython(csvCheckScript(suiteInputs), "check_csv_import.py");
+  });
+  el("lab-export").addEventListener("click", () => {
+    if (!latest || latest.status !== "Confirmed mismatch") return;
+    downloadPython(packs[domain.value].lab.regression(latest, build.value),
+      domain.value === "csv" ? "test_csv_import.py" : "test_false_green.py");
   });
   const openCsvTrial = document.body.dataset.trial === "csv" && !location.hash;
   selectDomain(openCsvTrial || location.hash === "#csv" ? "csv" : "transit");

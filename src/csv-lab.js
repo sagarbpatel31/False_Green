@@ -38,7 +38,7 @@ const csvLab = (() => {
     };
   }
 
-  function assess(p, engine) {
+  function casePair(p) {
     validate(p);
     const label = sourceLabel(p.left, p.right, p.separator);
     // The source customer exists before serialization. No CSV parser supplies the label.
@@ -46,11 +46,15 @@ const csvLab = (() => {
       input: "id,address\r\n" + encodeCustomer("1001", address),
       expected: [["1001", address]]
     }));
+    return { cases, ...checkPrediction(p, label) };
+  }
+
+  function assess(p, engine) {
+    const { cases, citationGap, predictionsMatch } = casePair(p);
     const observations = cases.map(c => {
       const actual = engine(c.input);
       return { ...c, actual, match: JSON.stringify(actual) === JSON.stringify(c.expected) };
     });
-    const { citationGap, predictionsMatch } = checkPrediction(p, label);
     return { status: shared.verdict(predictionsMatch, citationGap, observations), cases, observations, citationGap };
   }
 
@@ -78,6 +82,20 @@ const csvLab = (() => {
     }
     return variants;
   }
+  function suiteInputs(records) {
+    const unique = new Map();
+    function include(source, { strategy, proposal }) {
+      const { cases, citationGap, predictionsMatch } = casePair(proposal);
+      if (citationGap || !predictionsMatch) return;
+      cases.forEach(({ input, expected }, i) => {
+        if (!unique.has(input)) unique.set(input, { input, expected, checks: [] });
+        unique.get(input).checks.push([source, strategy, proposal.separator, i === 0 ? "original" : "edited"].join("/"));
+      });
+    }
+    for (const r of records) if (r.status === "received") include("ember", r);
+    for (const v of separatorVariants(records)) include("local", v);
+    return [...unique.values()];
+  }
   function replayBatch(p, customerCount, engines) {
     validate(p);
     if (![100, 1000, 10000].includes(customerCount)) throw Error("Choose 100, 1,000 or 10,000 customers.");
@@ -102,6 +120,6 @@ const csvLab = (() => {
     });
     return { customerCount, editedCustomers: customerCount / 10, builds };
   }
-  return { validate, assess, separatorVariants, replayBatch, regression: (result, build) => shared.regression(result, build, "csv") };
+  return { validate, assess, separatorVariants, suiteInputs, replayBatch, regression: (result, build) => shared.regression(result, build, "csv") };
 })();
 if (typeof module !== "undefined") module.exports = { csvLab };
