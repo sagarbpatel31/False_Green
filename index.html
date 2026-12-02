@@ -88,6 +88,13 @@
       <p class="lab-help" id="pack-help">Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.</p>
       <div id="csv-trial-summary" hidden>
         <table><caption>Recorded CSV trial</caption><thead><tr><th>Ember prompt</th><th>Seeded builds caught</th><th>Control A</th><th>Est. cost</th></tr></thead><tbody id="csv-trial-rows"></tbody></table>
+        <details id="separator-sweep"><summary>Test other separators locally<span class="chevron" aria-hidden="true"></span></summary>
+          <div class="detail-body">
+            <p>Keep Ember’s address fragments and try the other allowed separators. Each expected address comes from the original customer record.</p>
+            <p id="sweep-summary" role="status"></p>
+            <table id="sweep-table" hidden><caption class="sr">Locally generated separator variants</caption><thead><tr><th>From prompt</th><th>Separator</th><th>Builds caught</th><th>Replay</th></tr></thead><tbody id="sweep-rows"></tbody></table>
+          </div>
+        </details>
       </div>
       <div class="lab-controls">
         <label id="csv">Specification<select id="lab-domain"><option value="transit">Transit schedules</option><option value="csv">CSV imports</option></select></label>

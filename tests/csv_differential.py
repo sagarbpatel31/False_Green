@@ -11,6 +11,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CsvDifferentialTest(unittest.TestCase):
+    def test_recorded_and_derived_cases_match_independent_customer_records(self):
+        script = """
+          const {recordedCsvTrial} = require('./fixtures/recorded-csv');
+          const {csvLab} = require('./src/csv-lab'), {csvEngines} = require('./src/csv-importers');
+          const cases = [...recordedCsvTrial, ...csvLab.separatorVariants(recordedCsvTrial)];
+          console.log(JSON.stringify(cases.map(({proposal}) => ({
+            proposal, observations: csvLab.assess(proposal, csvEngines.A).observations
+          }))));
+        """
+        result = subprocess.check_output(["node", "-e", script], cwd=ROOT, text=True)
+        cases = json.loads(result)
+        self.assertEqual(len(cases), 6)
+        for case in cases:
+            p = case["proposal"]
+            edited = {"newline": "\r\n", "quote": '"', "comma": ","}[p["separator"]]
+            self.assertEqual(len(case["observations"]), 2)
+            for separator, observed in zip((" ", edited), case["observations"]):
+                expected = [["1001", p["left"] + separator + p["right"]]]
+                rows = list(csv.reader(io.StringIO(observed["input"], newline=""), strict=True))
+                self.assertEqual(rows, [["id", "address"], *expected])
+                self.assertEqual(observed["expected"], expected)
+                self.assertEqual(observed["actual"], expected)
+
     def test_control_matches_python_reader(self):
         atoms = ["", "Cedar", " Apt 4 ", 'Gate "A"', "Street, Unit 6", "Floor 1\r\nDesk 2"]
         cases, expected = [], []

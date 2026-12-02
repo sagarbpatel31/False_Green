@@ -110,6 +110,32 @@ class JudgeSwitchTest(unittest.TestCase):
                         page.get_by_text("Inspect the recorded run").click()
                         expect(page.locator("#replay-days tr")).to_have_count(7)
                         page.locator("#lab-domain").select_option("csv")
+                        expect(page.locator("#csv-trial-rows tr").first.locator("td").first).to_have_text("B")
+                        expect(page.locator("#csv-trial-rows tr").last.locator("td").first).to_have_text("C")
+                        page.get_by_text("Test other separators locally", exact=True).click()
+                        expect(page.locator("#sweep-summary")).to_contain_text("4 new cases · additional seeded builds caught: D")
+                        expect(page.locator("#sweep-summary")).to_contain_text("control flags: 0")
+                        page.get_by_role("button", name="Inspect paired comma variant").click()
+                        expect(page.locator("#lab-build")).to_have_value("D")
+                        expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
+                        expect(page.locator("#lab-context")).to_contain_text("Local separator change")
+                        with page.expect_download() as download_info:
+                            page.locator("#lab-export").click()
+                        with tempfile.TemporaryDirectory() as tmp:
+                            output = Path(tmp) / "test_local_variant.py"
+                            download_info.value.save_as(output)
+                            check = runpy.run_path(str(output))["test_csv_contract"]
+                            with patch.dict(os.environ, {"FALSE_GREEN_BUILD": "D"}), self.assertRaises(AssertionError):
+                                check()
+                            with patch.dict(os.environ, {"FALSE_GREEN_BUILD": "A"}):
+                                check()
+                        page.get_by_role("button", name="Replay import").click()
+                        expect(page.locator("#batch-rows td")).to_have_text(["10,000", "0", "10,000", "1,000"])
+                        page.locator("#lab-domain").select_option("transit")
+                        expect(page.locator("#csv-trial-summary")).to_be_hidden()
+                        page.locator("#lab-domain").select_option("csv")
+                        expect(page.locator("#lab-preset option", has_text="Local comma · from paired")).to_have_count(1)
+                        page.locator("#lab-build").select_option("B")
                         page.locator("#lab-preset").select_option("0")
                         page.locator("#lab-run").click()
                         expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")

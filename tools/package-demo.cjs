@@ -10,7 +10,7 @@ function csvTrialData(receipts) {
     const r = receipts[i];
     if (r?.domain !== "csv" || r.strategy !== strategy || r.source !== "meta-api" || typeof r.status !== "string")
       throw Error("Expected one CSV comparison with paired.json and basic.json in that order.");
-    const record = { model: r.model, strategy, status: r.status, estimatedUsd: r.estimatedUsd ?? null };
+    const record = { domain: r.domain, source: r.source, model: r.model, strategy, status: r.status, estimatedUsd: r.estimatedUsd ?? null };
     if (r.status === "received") record.proposal = csvLab.validate(r.proposal);
     return record;
   });

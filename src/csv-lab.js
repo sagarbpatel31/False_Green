@@ -23,11 +23,26 @@ const csvLab = (() => {
     return id + ',"' + address.replaceAll('"', '""') + '"\r\n';
   }
 
+  function sourceLabel(left, right, separator) {
+    const addresses = [left + " " + right, left + separators[separator] + right];
+    const clauses = ["csv-record"];
+    if (addresses.some(value => /[,\r\n]/.test(value))) clauses.push("csv-quoted-field");
+    if (addresses.some(value => value.includes('"'))) clauses.push("csv-double-quote");
+    return { addresses, clauses };
+  }
+
+  function checkPrediction(p, label) {
+    return {
+      citationGap: label.clauses.some(id => !p.clauses.includes(id)),
+      predictionsMatch: p.baseCount === 1 && p.editedCount === 1 && p.decodedAddress === label.addresses[1]
+    };
+  }
+
   function assess(p, engine) {
     validate(p);
-    const addresses = [p.left + " " + p.right, p.left + separators[p.separator] + p.right];
+    const label = sourceLabel(p.left, p.right, p.separator);
     // The source customer exists before serialization. No CSV parser supplies the label.
-    const cases = addresses.map(address => ({
+    const cases = label.addresses.map(address => ({
       input: "id,address\r\n" + encodeCustomer("1001", address),
       expected: [["1001", address]]
     }));
@@ -35,11 +50,33 @@ const csvLab = (() => {
       const actual = engine(c.input);
       return { ...c, actual, match: JSON.stringify(actual) === JSON.stringify(c.expected) };
     });
-    const citationGap = !p.clauses.includes("csv-record") ||
-      (addresses.some(v => /[,\r\n]/.test(v)) && !p.clauses.includes("csv-quoted-field")) ||
-      (addresses.some(v => v.includes('"')) && !p.clauses.includes("csv-double-quote"));
-    const predictionsMatch = p.baseCount === 1 && p.editedCount === 1 && p.decodedAddress === addresses[1];
+    const { citationGap, predictionsMatch } = checkPrediction(p, label);
     return { status: shared.verdict(predictionsMatch, citationGap, observations), cases, observations, citationGap };
+  }
+
+  function separatorVariants(records) {
+    const seen = new Set(), verified = [], variants = [];
+    const key = (p, separator) => JSON.stringify([p.left, p.right, separator]);
+    for (const r of records) {
+      if (r.status !== "received") continue;
+      const p = validate(r.proposal);
+      seen.add(key(p, p.separator));
+      const check = checkPrediction(p, sourceLabel(p.left, p.right, p.separator));
+      if (check.predictionsMatch && !check.citationGap) verified.push(r);
+    }
+    for (const { strategy, proposal: p } of verified) {
+      for (const separator of Object.keys(separators)) {
+        const id = key(p, separator);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const label = sourceLabel(p.left, p.right, separator);
+        variants.push({ strategy, proposal: {
+          title: "Local " + separator + " variant", left: p.left, right: p.right, separator,
+          baseCount: 1, editedCount: 1, decodedAddress: label.addresses[1], clauses: label.clauses
+        } });
+      }
+    }
+    return variants;
   }
   function replayBatch(p, customerCount, engines) {
     validate(p);
@@ -65,6 +102,6 @@ const csvLab = (() => {
     });
     return { customerCount, editedCustomers: customerCount / 10, builds };
   }
-  return { validate, assess, replayBatch, regression: (result, build) => shared.regression(result, build, "csv") };
+  return { validate, assess, separatorVariants, replayBatch, regression: (result, build) => shared.regression(result, build, "csv") };
 })();
 if (typeof module !== "undefined") module.exports = { csvLab };

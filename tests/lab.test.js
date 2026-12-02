@@ -39,6 +39,30 @@ test("malformed proposals, unknown clauses and unsupported times are rejected", 
     assert.throws(() => lab.validate({ ...examples[0], ...patch }));
   }
 });
+
+test("all 48 service hours preserve query boundaries and Friday removals on the control", () => {
+  // Minutes from the query to the departure, window duration, and the independently specified outcome.
+  const boundaries = [[-1, 1, false], [0, 1, true], [1, 1, false], [119, 120, true], [120, 120, false]];
+  const pad = n => String(n).padStart(2, "0");
+  let queries = 0;
+  for (let departureMinute = 0; departureMinute < 2880; departureMinute++) {
+    const hours = Math.floor(departureMinute / 60), minutes = pad(departureMinute % 60);
+    const departure = pad(hours) + ":" + minutes;
+    const date = hours < 24 ? "2026-11-27" : "2026-11-28";
+    const event = { tripId: "X", at: date + "T" + pad(hours % 24) + ":" + minutes };
+    for (const [lead, windowMinutes, present] of boundaries) {
+      const queryMinute = departureMinute - lead;
+      if (queryMinute < 0 || queryMinute > 2879) continue;
+      const p = { ...examples[0], departure, queryMinute, windowMinutes, running: present, cancelled: false };
+      const result = lab.assess(p, engines.A);
+      const expected = [present ? [event] : [], []];
+      assert.deepEqual(result.observations.map(c => c.actual), expected);
+      assert.deepEqual(result.cases.map(c => c.expected), expected);
+      queries++;
+    }
+  }
+  assert.equal(queries, 14159);
+});
 test("a wrong model prediction or incomplete citation goes to review and cannot export", () => {
   for (const p of [{ ...examples[0], cancelled: true }, { ...examples[0], clauses: ["service-day"] }]) {
     const result = lab.assess(p, engines.B);

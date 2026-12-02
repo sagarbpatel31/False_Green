@@ -7,18 +7,67 @@
       recorded: Object.fromEntries(recordedCsvTrial.filter(r => r.status === "received").map(r => [r.strategy, r])) }
   };
   function costLabel(usd) { return Number.isFinite(usd) ? "$" + usd.toFixed(6) : "unknown"; }
+  function scoreCsv(proposal) {
+    const hits = [];
+    let control;
+    for (const [id, engine] of Object.entries(csvEngines)) {
+      const status = csvLab.assess(proposal, engine).status;
+      if (id === "A") control = status;
+      else if (status === "Confirmed mismatch") hits.push(id);
+    }
+    return { hits, control };
+  }
   const csvHits = new Map();
+  const localVariants = new Map();
   const trialRows = recordedCsvTrial.map(r => {
     if (r.status !== "received") return row([r.strategy, r.status, "Unscored", costLabel(r.estimatedUsd)]);
-    const verdicts = Object.entries(csvEngines).map(([build, engine]) => [build, csvLab.assess(r.proposal, engine).status]);
-    const hits = verdicts.filter(([id, status]) => id !== "A" && status === "Confirmed mismatch").map(([id]) => id);
+    const { hits, control } = scoreCsv(r.proposal);
     csvHits.set(r.strategy, hits);
-    const control = verdicts.find(([id]) => id === "A")[1];
     return row([r.strategy, control === "Needs review" ? "Needs review" : hits.join(", ") || "None", control, costLabel(r.estimatedUsd)]);
   });
   el("csv-trial-rows").replaceChildren(...trialRows);
   let imported, latest;
   let importRevision = 0;
+  function variantOption(id, v) {
+    return new Option("Local " + v.proposal.separator + " · from " + v.strategy, id);
+  }
+  el("separator-sweep").addEventListener("toggle", () => {
+    if (!el("separator-sweep").open || el("sweep-summary").textContent) return;
+    const variants = csvLab.separatorVariants(recordedCsvTrial);
+    const directHits = new Set([...csvHits.values()].flat());
+    const extraHits = new Set();
+    let controlFlags = 0;
+    const rows = variants.map((v, i) => {
+      const id = "variant-" + i;
+      localVariants.set(id, v);
+      if (domain.value === "csv") preset.add(variantOption(id, v));
+      const { hits, control } = scoreCsv(v.proposal);
+      const additional = hits.filter(build => !directHits.has(build));
+      additional.forEach(build => extraHits.add(build));
+      if (control === "Confirmed mismatch") controlFlags++;
+      const tr = row([v.strategy, v.proposal.separator, hits.join(", ") || "None", ""]);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Inspect";
+      button.setAttribute("aria-label", "Inspect " + v.strategy + " " + v.proposal.separator + " variant");
+      button.addEventListener("click", () => {
+        importRevision++;
+        preset.value = id;
+        build.value = additional[0] ?? hits[0] ?? "A";
+        el("csv-custom").hidden = true;
+        run();
+        el("lab-result").scrollIntoView({ block: "nearest" });
+      });
+      tr.lastElementChild.append(button);
+      return tr;
+    });
+    el("sweep-rows").replaceChildren(...rows);
+    el("sweep-table").hidden = !rows.length;
+    el("sweep-summary").textContent = rows.length
+      ? rows.length + " new cases · additional seeded builds caught: " + ([...extraHits].sort().join(", ") || "none") +
+        " · control flags: " + controlFlags + " · additional model calls: 0"
+      : "No new separator cases are available from the verified proposals.";
+  });
   function clearResult() {
     latest = undefined;
     el("lab-result").hidden = true;
@@ -37,6 +86,7 @@
     if (csv) {
       options.unshift(...Object.values(packs.csv.recorded).map(r => new Option("Ember " + r.strategy + " · " + r.proposal.separator, r.strategy)));
       options.push(new Option("Try your own address", "custom"));
+      for (const [id, v] of localVariants) options.push(variantOption(id, v));
     }
     else options.unshift(new Option("Ember basic · overnight departure", "basic"),
       new Option("Ember paired · cancelled service", "paired"));
@@ -52,6 +102,7 @@
     el("case-column").textContent = csv ? "Input" : "Friday service";
   }
   function getProposal(pack) {
+    if (domain.value === "csv" && localVariants.has(preset.value)) return localVariants.get(preset.value).proposal;
     if (Object.hasOwn(pack.recorded, preset.value)) return pack.recorded[preset.value].proposal;
     if (preset.value === "imported") return imported;
     if (preset.value !== "custom") return pack.examples[Number(preset.value)];
@@ -91,8 +142,10 @@
     latest = result;
     const csv = domain.value === "csv";
     const recorded = pack.recorded[preset.value];
+    const variant = csv && localVariants.get(preset.value);
     const sources = { imported: "Imported proposal", custom: "Your example" };
-    const source = recorded ? recorded.model + " · " + recorded.strategy + " prompt · estimated " + costLabel(recorded.estimatedUsd)
+    const source = variant ? "Local separator change from Ember’s " + variant.strategy + " proposal"
+      : recorded ? recorded.model + " · " + recorded.strategy + " prompt · estimated " + costLabel(recorded.estimatedUsd)
       : sources[preset.value] ?? "Authored offline example";
     el("lab-status").textContent = result.status;
     el("lab-context").textContent = proposal.title + " · " + source + " · Build " + build.value +

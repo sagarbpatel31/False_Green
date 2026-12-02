@@ -85,6 +85,10 @@ Both strategies use the same model, public input, output schema, low reasoning e
 
 ## CSV importer experiment
 
+The main demo includes both responses from the first matched live CSV trial. In **Test lab → CSV imports**, the paired Ember prompt found Build B splitting one customer into two rows at a quoted line break. The basic prompt found Build C dropping the quote from `Elm"Oak`. The control preserved both records. The two requests cost an estimated $0.0009004 in total.
+
+Open **Test other separators locally** to keep each verified proposal’s two address fragments and test the remaining separators allowed by the contract. The lab builds fresh labels from the customer data and skips inputs already tried. In this trial, four local variants added Build D to the two builds caught directly by Ember. Choose **Inspect** on the paired comma variant, then **Replay import** to see 10,000 output rows and 1,000 changed customer addresses on D. The local variants and batch replay use zero additional model calls.
+
 In **Test lab**, choose **CSV imports**, **Build B**, and **An apartment on the next line**. Both the original and edited CSV encode one customer. The edited file replaces the space between the street and apartment with a CRLF inside the quoted address. Build B invents a second row. Build C drops escaped quotation marks and Build D splits on quoted commas. All four importers pass the same four starting checks. The control supports the well-formed, header-bearing CSV used by this experiment.
 
 Select **Try your own address** to make a fresh pair. The original customer data supplies the independent label before serialization. Confirmed mismatches export a pytest regression. Run it from the checkout, with Node available, and use `FALSE_GREEN_BUILD=A` to replay against the control. The harness, review rules, receipt format and exporter are shared with transit.

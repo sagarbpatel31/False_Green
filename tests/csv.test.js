@@ -4,6 +4,7 @@ const { execFileSync } = require("node:child_process");
 const { csvLab } = require("../src/csv-lab");
 const { csvEngines } = require("../src/csv-importers");
 const { csvExamples, csvStartingCases } = require("../fixtures/csv-examples");
+const { recordedCsvTrial } = require("../fixtures/recorded-csv");
 const { benchmark } = require("../tools/benchmark.cjs");
 const { request, generate } = require("../tools/ember.cjs");
 
@@ -36,6 +37,40 @@ test("CSV benchmark isolates each defect and keeps the correct control clear", (
   assert.equal(results.controlFlags, 0);
   assert.equal(results.needsReview, 0);
   assert.equal(results.findings.filter(r => r.status === "Confirmed mismatch").length, 3);
+});
+
+test("the recorded trial finds B and C, and a local comma variant adds D", () => {
+  const original = structuredClone(recordedCsvTrial);
+  const direct = benchmark(recordedCsvTrial, "csv");
+  assert.deepEqual(direct.flaggedSeededBuilds, ["B", "C"]);
+  assert.equal(direct.controlFlags, 0);
+  assert.equal(direct.needsReview, 0);
+  const variants = csvLab.separatorVariants(recordedCsvTrial);
+  assert.equal(variants.length, 4);
+  for (const { strategy, proposal } of variants) {
+    const parent = recordedCsvTrial.find(r => r.strategy === strategy).proposal;
+    assert.deepEqual([proposal.left, proposal.right], [parent.left, parent.right]);
+    assert.notEqual(proposal.separator, parent.separator);
+    const expectedHit = { newline: "B", quote: "C", comma: "D" }[proposal.separator];
+    for (const [id, engine] of Object.entries(csvEngines))
+      assert.equal(csvLab.assess(proposal, engine).status, id === expectedHit ? "Confirmed mismatch" : "No mismatch in this pair");
+  }
+  assert.deepEqual(recordedCsvTrial, original);
+});
+
+test("local variants deduplicate shared inputs and exclude rejected seeds", () => {
+  const seed = recordedCsvTrial[0];
+  const p = { ...seed.proposal, left: 'A,"B', decodedAddress: 'A,"B\r\nright',
+    clauses: ["csv-record", "csv-quoted-field", "csv-double-quote"] };
+  const badCount = { ...seed, proposal: { ...p, editedCount: 2 } };
+  const missingClause = { ...seed, proposal: { ...p, clauses: ["csv-record", "csv-quoted-field"] } };
+  assert.deepEqual(csvLab.separatorVariants([badCount, missingClause, { status: "incomplete" }]), []);
+  const records = [{ ...seed, proposal: p }, { ...seed, strategy: "basic", proposal: p }];
+  const variants = csvLab.separatorVariants(records);
+  assert.deepEqual(variants.map(v => v.proposal.separator), ["comma", "quote"]);
+  for (const v of variants) assert.deepEqual(v.proposal.clauses, p.clauses);
+  const alreadyTried = { ...seed, proposal: { ...variants[0].proposal, editedCount: 2 } };
+  assert.deepEqual(csvLab.separatorVariants([...records, alreadyTried]).map(v => v.proposal.separator), ["quote"]);
 });
 
 test("batch replay measures inserted rows separately from damaged customer records", () => {
