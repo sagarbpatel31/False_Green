@@ -42,7 +42,9 @@ Build A searches the service dates that can contribute departures to the rider�
 
 ## Run the offline test lab
 
-Open **Test lab** and run the preselected **Recorded Ember test**. In a live transit trial, the basic prompt proposed checking the instant a Friday 25:10 trip departs. Replaying the proposal catches B dropping the overnight trip and C keeping it after Friday service is cancelled. A and D match the expected results for this case. The paired attempt in that same trial failed title validation and produced no score.
+Open **Test lab** and run **Ember basic · overnight departure**. In a live transit trial, the basic prompt proposed checking the instant a Friday 25:10 trip departs. Replaying the proposal catches B dropping the overnight trip and C keeping it after Friday service is cancelled. A and D match the expected results for this case. The paired attempt in that same trial failed title validation and produced no score.
+
+Select **Ember paired · cancelled service** to replay a later call using the revised format. Ember predicted that a 25:00 trip would appear under both service conditions. Its prediction for cancelled service conflicts with the independent label, so the lab reports **Needs review** and withholds the regression export.
 
 The experiment menu also includes two authored cases. Each pair changes only the removal of the Friday service date. A separate single-date calculation produces the expected outcomes. A proposal with a wrong prediction or missing applicable citation is labeled **Needs review**. A confirmed mismatch unlocks a Python regression test. From the repository root, run the downloaded test against its selected build and then the control:
 
