@@ -19,6 +19,7 @@
   <script defer src="src/findings.js"></script>
   <script defer src="fixtures/csv-contract.js"></script>
   <script defer src="fixtures/csv-examples.js"></script>
+  <script defer src="fixtures/recorded-csv.js"></script>
   <script defer src="src/csv-importers.js"></script>
   <script defer src="src/csv-lab.js"></script>
   <script defer src="src/lab.js"></script>
@@ -85,6 +86,9 @@
       <p class="eyebrow">Release experiment</p>
       <div class="section-head"><h2 id="lab-title">Test a mystery build</h2></div>
       <p class="lab-help" id="pack-help">Choose a case or load a proposal JSON. Each run checks the same trip with Friday service running and cancelled.</p>
+      <div id="csv-trial-summary" hidden>
+        <table><caption>Recorded CSV trial</caption><thead><tr><th>Ember prompt</th><th>Seeded builds caught</th><th>Control A</th><th>Est. cost</th></tr></thead><tbody id="csv-trial-rows"></tbody></table>
+      </div>
       <div class="lab-controls">
         <label id="csv">Specification<select id="lab-domain"><option value="transit">Transit schedules</option><option value="csv">CSV imports</option></select></label>
         <label>Build<select id="lab-build"><option value="B">Build B</option><option value="C">Build C</option><option value="D">Build D</option><option value="A">Build A (control)</option></select></label>
@@ -110,6 +114,18 @@
         <table><caption class="sr">Proposed, expected and observed departures</caption><thead><tr><th id="case-column">Friday service</th><th>Proposal</th><th>Expected</th><th>Build</th></tr></thead><tbody id="lab-rows"></tbody></table>
         <p id="lab-reason"></p><p id="lab-clauses"></p>
         <button id="lab-export" type="button" hidden>Download regression test (.py)</button>
+        <section id="csv-batch" hidden aria-labelledby="batch-title">
+          <h4 id="batch-title">Replay a customer import</h4>
+          <p>Every tenth customer gets the edited address. The rest get a plain street address. This synthetic replay runs locally.</p>
+          <div class="lab-controls">
+            <label>Customers<select id="batch-count"><option value="100">100</option><option value="1000">1,000</option><option value="10000" selected>10,000</option></select></label>
+            <button type="button" id="batch-run">Replay import</button>
+          </div>
+          <div id="batch-result" hidden>
+            <p role="status" id="batch-summary"></p>
+            <table><caption class="sr">Batch results by importer</caption><thead><tr><th>Importer</th><th>Output rows</th><th>Customers missing their exact address</th></tr></thead><tbody id="batch-rows"></tbody></table>
+          </div>
+        </section>
       </div>
     </section>
     <section id="portland" class="lab-panel" aria-labelledby="portland-title">

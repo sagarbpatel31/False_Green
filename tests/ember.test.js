@@ -106,3 +106,28 @@ test("a single live strategy saves and scores a fresh receipt on every invocatio
   assert.match(collision.stderr, /No request sent/);
   assert.equal(fs.readFileSync(paths[0], "utf8"), saved);
 });
+
+test("a CSV comparison packages both outcomes and only public experiment fields", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ember-csv-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const left = "</script>";
+  const experiment = { left, right: "Unit 3", separator: "newline", baseCount: 1, editedCount: 1,
+    decodedAddress: left + "\r\nUnit 3", clauses: ["csv-record", "csv-quoted-field"] };
+  let calls = 0;
+  await runComparison("csv", "private-test-token", root, async () => {
+    const choice = ++calls === 1 ? { finish_reason: "stop", message: { content: JSON.stringify(experiment) } }
+      : { finish_reason: "length", message: { content: "" } };
+    return { ok: true, status: 200, json: async () => ({ id: "private-response-id", choices: [choice] }) };
+  });
+  assert.equal(calls, 2);
+  const directory = path.join(root, fs.readdirSync(root)[0]);
+  const report = fs.readFileSync(path.join(directory, "False-Green.html"), "utf8");
+  assert.equal(execFileSync(process.execPath, ["tools/package-demo.cjs", "--csv-trial", directory], { encoding: "utf8" }), report);
+  assert.doesNotMatch(report, /private-response-id|private-test-token|<script defer src=/);
+  assert.match(report, /<body data-trial="csv">/);
+  const records = JSON.parse(report.match(/const recordedCsvTrial = (\[.*\]);/)[1]);
+  assert.equal(records[0].proposal.left, left);
+  assert.equal(records[0].estimatedUsd, null);
+  assert.equal(records[1].status, "incomplete");
+  assert.equal(Object.hasOwn(records[1], "proposal"), false);
+});

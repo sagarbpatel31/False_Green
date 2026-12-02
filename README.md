@@ -89,10 +89,14 @@ In **Test lab**, choose **CSV imports**, **Build B**, and **An apartment on the 
 
 Select **Try your own address** to make a fresh pair. The original customer data supplies the independent label before serialization. Confirmed mismatches export a pytest regression. Run it from the checkout, with Node available, and use `FALSE_GREEN_BUILD=A` to replay against the control. The harness, review rules, receipt format and exporter are shared with transit.
 
+After running a verified CSV case, choose **Replay import** to apply its edited address to every tenth customer in a synthetic file of 100, 1,000 or 10,000 customers. The control and selected importer read identical bytes. The table counts output rows and customers whose original ID and full address cannot be recovered together as an exact two-field record. This catches field corruption even when the output row count looks correct. Replays make zero model calls.
+
 ```sh
 node tools/benchmark.cjs --sample --domain csv
 node tools/ember.cjs --domain csv --strategy paired
 python3 tests/csv_differential.py
 ```
 
-The first command scores authored samples, the second prints the offline Muse request, and the third checks 144 valid files against Python's standard CSV reader. The cases cover empty values, spaces, commas, quotes, multiline addresses, quoted fields, and final line endings. For a future credited run, the same adapter accepts `--domain csv` with the existing live flags. CSV and transit receipts are scored separately. The format rules come from [RFC 4180 section 2](https://datatracker.ietf.org/doc/html/rfc4180#section-2).
+The first command scores authored samples, the second prints the offline Muse request, and the third checks 144 valid files against Python's standard CSV reader. The cases cover empty values, spaces, commas, quotes, multiline addresses, quoted fields, and final line endings. To run a matched two-call Ember trial, use `node --env-file=.env tools/ember.cjs --live --domain csv --compare`. Both prompts receive the same CSV contract, schema and token limit. In the lab, choose **CSV imports** and **Import a proposal** to replay a completed receipt. The format rules come from [RFC 4180 section 2](https://datatracker.ietf.org/doc/html/rfc4180#section-2).
+
+Each new CSV comparison also saves a portable `False-Green.html` beside its receipts. Open it to see both prompt outcomes, control verdicts and estimated costs. Its experiment menu includes every usable response from that trial. To package an earlier CSV comparison offline, run `node tools/package-demo.cjs --csv-trial receipts/<trial-directory> > trial.html`.

@@ -2,14 +2,28 @@
   const el = id => document.getElementById(id);
   const build = el("lab-build"), preset = el("lab-preset"), file = el("lab-file"), domain = el("lab-domain");
   const packs = {
-    transit: { lab: proposalLab, engines: challengeEngines, examples: offlineProposals, contract: transitContract },
-    csv: { lab: csvLab, engines: csvEngines, examples: csvExamples, contract: csvContract }
+    transit: { lab: proposalLab, engines: challengeEngines, examples: offlineProposals, contract: transitContract, recorded: recordedTransit },
+    csv: { lab: csvLab, engines: csvEngines, examples: csvExamples, contract: csvContract,
+      recorded: Object.fromEntries(recordedCsvTrial.filter(r => r.status === "received").map(r => [r.strategy, r])) }
   };
+  function costLabel(usd) { return Number.isFinite(usd) ? "$" + usd.toFixed(6) : "unknown"; }
+  const csvHits = new Map();
+  const trialRows = recordedCsvTrial.map(r => {
+    if (r.status !== "received") return row([r.strategy, r.status, "Unscored", costLabel(r.estimatedUsd)]);
+    const verdicts = Object.entries(csvEngines).map(([build, engine]) => [build, csvLab.assess(r.proposal, engine).status]);
+    const hits = verdicts.filter(([id, status]) => id !== "A" && status === "Confirmed mismatch").map(([id]) => id);
+    csvHits.set(r.strategy, hits);
+    const control = verdicts.find(([id]) => id === "A")[1];
+    return row([r.strategy, control === "Needs review" ? "Needs review" : hits.join(", ") || "None", control, costLabel(r.estimatedUsd)]);
+  });
+  el("csv-trial-rows").replaceChildren(...trialRows);
   let imported, latest;
   let importRevision = 0;
   function clearResult() {
     latest = undefined;
     el("lab-result").hidden = true;
+    el("batch-result").hidden = true;
+    el("csv-batch").hidden = true;
     el("lab-export").hidden = true;
     el("run-error").textContent = "";
   }
@@ -20,13 +34,17 @@
     domain.value = key;
     const csv = key === "csv";
     const options = packs[key].examples.map((p, i) => new Option(p.title + " · offline example", String(i)));
-    if (csv) options.push(new Option("Try your own address", "custom"));
+    if (csv) {
+      options.unshift(...Object.values(packs.csv.recorded).map(r => new Option("Ember " + r.strategy + " · " + r.proposal.separator, r.strategy)));
+      options.push(new Option("Try your own address", "custom"));
+    }
     else options.unshift(new Option("Ember basic · overnight departure", "basic"),
       new Option("Ember paired · cancelled service", "paired"));
     preset.replaceChildren(...options);
     build.value = "B";
     file.value = "";
     el("csv-custom").hidden = true;
+    el("csv-trial-summary").hidden = !csv || !trialRows.length;
     el("import-status").textContent = "";
     el("pack-help").textContent = csv
       ? "One customer, one address. Change a space to a line break and see how many customers the importer creates."
@@ -34,7 +52,7 @@
     el("case-column").textContent = csv ? "Input" : "Friday service";
   }
   function getProposal(pack) {
-    if (Object.hasOwn(recordedTransit, preset.value)) return recordedTransit[preset.value].proposal;
+    if (Object.hasOwn(pack.recorded, preset.value)) return pack.recorded[preset.value].proposal;
     if (preset.value === "imported") return imported;
     if (preset.value !== "custom") return pack.examples[Number(preset.value)];
     const left = el("csv-left").value, right = el("csv-right").value, separator = el("csv-separator").value;
@@ -72,9 +90,9 @@
     } catch (error) { el("run-error").textContent = error.message; return; }
     latest = result;
     const csv = domain.value === "csv";
-    const recorded = recordedTransit[preset.value];
+    const recorded = pack.recorded[preset.value];
     const sources = { imported: "Imported proposal", custom: "Your example" };
-    const source = recorded ? recorded.model + " · " + recorded.strategy + " prompt · estimated $" + recorded.estimatedUsd.toFixed(6)
+    const source = recorded ? recorded.model + " · " + recorded.strategy + " prompt · estimated " + costLabel(recorded.estimatedUsd)
       : sources[preset.value] ?? "Authored offline example";
     el("lab-status").textContent = result.status;
     el("lab-context").textContent = proposal.title + " · " + source + " · Build " + build.value +
@@ -99,8 +117,22 @@
       el("lab-clauses").append(node);
     });
     el("lab-export").hidden = result.status !== "Confirmed mismatch";
+    el("csv-batch").hidden = !csv || result.status === "Needs review";
     el("lab-result").hidden = false;
   }
+  el("batch-count").addEventListener("change", () => { el("batch-result").hidden = true; });
+  el("batch-run").addEventListener("click", () => {
+    if (domain.value !== "csv" || !latest || latest.status === "Needs review") return;
+    const engines = { A: csvEngines.A, [build.value]: csvEngines[build.value] };
+    const batch = csvLab.replayBatch(getProposal(packs.csv), Number(el("batch-count").value), engines);
+    const number = n => n.toLocaleString("en-US");
+    el("batch-summary").textContent = number(batch.editedCustomers) + " of " + number(batch.customerCount) +
+      " customers received the edited address. Additional model calls: 0.";
+    el("batch-rows").replaceChildren(...batch.builds.map(r => row([
+      r.build === "A" ? "A (control)" : "Build " + r.build, number(r.outputRows), number(r.damagedCustomers)
+    ])));
+    el("batch-result").hidden = false;
+  });
   build.addEventListener("change", clearResult);
   domain.addEventListener("change", () => selectDomain(domain.value));
   preset.addEventListener("change", () => {
@@ -139,7 +171,15 @@
     link.href = url; link.download = domain.value === "csv" ? "test_csv_import.py" : "test_false_green.py"; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  selectDomain(location.hash === "#csv" ? "csv" : "transit");
+  const openCsvTrial = document.body.dataset.trial === "csv" && !location.hash;
+  selectDomain(openCsvTrial || location.hash === "#csv" ? "csv" : "transit");
+  if (openCsvTrial) {
+    if (Object.hasOwn(packs.csv.recorded, preset.value)) {
+      build.value = csvHits.get(preset.value)?.[0] ?? "B";
+      run();
+    }
+    el("lab").scrollIntoView();
+  }
   const r = portlandReport;
   el("replay-description").textContent = "Build B on TriMet’s published schedule, " + r.days[0].date + " through " +
     r.days.at(-1).date + ". Each day covers " + r.window + " AM. Counts include each scheduled stop with regular pickup.";

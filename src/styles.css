@@ -123,4 +123,6 @@ footer { color: var(--muted); padding: 22px 0; font: 11px var(--mono); }
 #lab-rows td { white-space: pre-line; overflow-wrap: anywhere; }
 #csv-custom input { padding: 9px; border: 1px solid var(--line); border-radius: 4px; font: inherit; max-width: 100%; }
 #run-error:empty { margin: 0; }
+#csv-batch { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+#csv-batch h4 { margin: 0; font-size: 17px; }
 @media (max-width: 550px) { .csv-pair { grid-template-columns: 1fr; } }

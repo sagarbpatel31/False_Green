@@ -2,6 +2,8 @@
 import unittest
 import os
 import runpy
+import json
+import subprocess
 import tempfile
 from unittest.mock import patch
 from pathlib import Path
@@ -10,6 +12,36 @@ from playwright.sync_api import expect, sync_playwright
 
 
 class JudgeSwitchTest(unittest.TestCase):
+    def test_packaged_csv_trial(self):
+        with tempfile.TemporaryDirectory() as temp, sync_playwright() as playwright:
+            folder = Path(temp)
+            proposal = {"title": "Quoted comma", "left": "Park", "right": "Unit 3", "separator": "comma",
+                        "decodedAddress": "Park,Unit 3", "baseCount": 1, "editedCount": 1,
+                        "clauses": ["csv-record", "csv-quoted-field"]}
+            for strategy in ("paired", "basic"):
+                receipt = {"source": "meta-api", "domain": "csv", "model": "test-model", "strategy": strategy,
+                           "status": "received", "estimatedUsd": None, "proposal": {**proposal}}
+                if strategy == "basic":
+                    receipt["proposal"]["editedCount"] = 2
+                (folder / (strategy + ".json")).write_text(json.dumps(receipt))
+            report = folder / "trial.html"
+            report.write_bytes(subprocess.check_output(["node", "tools/package-demo.cjs", "--csv-trial", temp]))
+            with playwright.chromium.launch(channel="chrome") as browser:
+                page = browser.new_page(viewport={"width": 375, "height": 900})
+                page.goto(report.as_uri())
+                expect(page.locator("#lab-domain")).to_have_value("csv")
+                expect(page.locator("#csv-trial-rows tr").first.locator("td").first).to_have_text("D")
+                expect(page.locator("#csv-trial-rows tr").last).to_contain_text("Needs review")
+                expect(page.locator("#lab-build")).to_have_value("D")
+                expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
+                page.get_by_role("button", name="Replay import").click()
+                expect(page.locator("#batch-rows td")).to_have_text(["10,000", "0", "10,000", "1,000"])
+                page.locator("#lab-preset").select_option("basic")
+                page.locator("#lab-run").click()
+                expect(page.locator("#csv-batch")).to_be_hidden()
+                expect(page.locator("#lab-status")).to_have_text("Needs review")
+                self.assertLessEqual(page.locator("body").evaluate("el => el.scrollWidth"), 375)
+
     def test_cancel_and_restore(self):
         page_url = Path(os.environ.get("FALSE_GREEN_DEMO", Path(__file__).resolve().parents[1] / "index.html")).resolve().as_uri()
         with sync_playwright() as playwright:
@@ -60,6 +92,7 @@ class JudgeSwitchTest(unittest.TestCase):
                         page.locator("#lab-run").click()
                         expect(page.locator("#lab-status")).to_have_text("Needs review")
                         expect(page.locator("#lab-context")).to_contain_text("muse-ember-1.0 · paired prompt")
+                        expect(page.locator("#csv-batch")).to_be_hidden()
                         expect(page.locator("#lab-rows tr").nth(1).locator("td").first).to_have_text("Present")
                         expect(page.locator("#lab-export")).to_be_hidden()
                         page.locator("#lab-build").select_option("D")
@@ -77,12 +110,21 @@ class JudgeSwitchTest(unittest.TestCase):
                         page.get_by_text("Inspect the recorded run").click()
                         expect(page.locator("#replay-days tr")).to_have_count(7)
                         page.locator("#lab-domain").select_option("csv")
+                        page.locator("#lab-preset").select_option("0")
                         page.locator("#lab-run").click()
                         expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
                         expect(page.locator("#csv-baseline")).to_have_text("Starting suite: 4/4 checks passed.")
                         edited = page.locator("#lab-rows tr").nth(1)
                         expect(edited.locator("td").last).to_contain_text("2 rows")
+                        page.get_by_role("button", name="Replay import").click()
+                        expect(page.locator("#batch-summary")).to_contain_text("1,000 of 10,000 customers")
+                        expect(page.locator("#batch-rows td")).to_have_text(["10,000", "0", "11,000", "1,000"])
+                        page.locator("#batch-count").select_option("100")
+                        expect(page.locator("#batch-result")).to_be_hidden()
+                        page.get_by_role("button", name="Replay import").click()
+                        expect(page.locator("#batch-rows td")).to_have_text(["100", "0", "110", "10"])
                         page.locator("#lab-preset").select_option("custom")
+                        expect(page.locator("#batch-result")).to_be_hidden()
                         page.locator("#csv-left").fill("O'Brien, 18 Cedar")
                         page.locator("#csv-right").fill('Apt "B"')
                         page.locator("#lab-run").click()

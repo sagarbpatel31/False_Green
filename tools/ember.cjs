@@ -132,6 +132,12 @@ async function runComparison(domain, key, root = "receipts", transport = fetch) 
     const receipt = await saveReceipt(out, request(strategy, domain), strategy, key, transport);
     receipts.push(receipt);
   }
+  if (domain === "csv") {
+    const { packageDemo } = require("./package-demo.cjs");
+    const report = path.join(directory, "False-Green.html");
+    fs.writeFileSync(report, packageDemo(receipts), { flag: "wx", mode: 0o600 });
+    console.log("Offline CSV replay · " + report);
+  }
   return receipts;
 }
 

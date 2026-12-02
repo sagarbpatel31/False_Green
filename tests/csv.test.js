@@ -38,6 +38,27 @@ test("CSV benchmark isolates each defect and keeps the correct control clear", (
   assert.equal(results.findings.filter(r => r.status === "Confirmed mismatch").length, 3);
 });
 
+test("batch replay measures inserted rows separately from damaged customer records", () => {
+  for (const [i, build] of ["B", "C", "D"].entries()) {
+    const batch = csvLab.replayBatch(csvExamples[i], 10000, { A: csvEngines.A, [build]: csvEngines[build] });
+    assert.equal(batch.editedCustomers, 1000);
+    assert.deepEqual(batch.builds, [
+      { build: "A", outputRows: 10000, damagedCustomers: 0 },
+      { build, outputRows: build === "B" ? 11000 : 10000, damagedCustomers: 1000 }
+    ]);
+  }
+});
+
+test("CSV replay uses original customer records for its labels and measures by customer ID", () => {
+  const p = { ...csvExamples[0], right: "1002", decodedAddress: "wrong prediction" };
+  const batch = csvLab.replayBatch(p, 100, { reorder: input => csvEngines.A(input).reverse(), B: csvEngines.B });
+  assert.deepEqual(batch.builds, [
+    { build: "reorder", outputRows: 100, damagedCustomers: 0 },
+    { build: "B", outputRows: 110, damagedCustomers: 10 }
+  ]);
+  assert.throws(() => csvLab.replayBatch(p, 0, csvEngines));
+});
+
 test("uncited interactions and wrong cell predictions require review", () => {
   for (const patch of [{ decodedAddress: "Wrong" }, { baseCount: 2 }, { left: 'A "quote"', clauses: ["csv-record", "csv-quoted-field"] }]) {
     const r = csvLab.assess({ ...csvExamples[0], ...patch }, csvEngines.B);
