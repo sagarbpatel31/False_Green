@@ -53,12 +53,15 @@ test("CSV adapter dry-runs and mock receipts use the public contract and the sha
   const a = request("paired", "csv"), b = request("basic", "csv");
   assert.deepEqual(a.messages[1], b.messages[1]);
   assert.deepEqual(a.response_format, b.response_format);
+  assert.equal(Object.hasOwn(a.response_format.json_schema.schema.properties, "title"), false);
   assert.equal(a.max_completion_tokens, b.max_completion_tokens);
   assert.doesNotMatch(a.messages[1].content, /18 Cedar|Build [ABCD]|Suite 4|split-physical-lines/);
+  const { title, ...fields } = csvExamples[0];
   const receipt = await generate(a, "paired", "fake-key", async () => ({ok:true,status:200,json:async()=>({
-    choices:[{finish_reason:"stop",message:{content:JSON.stringify(csvExamples[0])}}],
+    choices:[{finish_reason:"stop",message:{content:JSON.stringify(fields)}}],
     usage:{prompt_tokens:100, completion_tokens:12}
   })}));
   assert.equal(receipt.status, "received"); assert.equal(receipt.domain, "csv");
+  assert.deepEqual(receipt.proposal, { ...fields, title: "Quoted newline in a customer address" });
   assert.equal(benchmark([receipt], "csv").flaggedSeededBuilds[0], "B");
 });

@@ -1,11 +1,12 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { request, tokenCost, generate, runComparison } = require("../tools/ember.cjs");
 const { offlineProposals } = require("../fixtures/offline-proposals");
+const { title, ...transitFields } = offlineProposals[0];
 
 test("CLI is dry by default; strategies share interface, schema, model and cap", () => {
   const dry = JSON.parse(execFileSync(process.execPath, ["tools/ember.cjs"]));
@@ -13,6 +14,7 @@ test("CLI is dry by default; strategies share interface, schema, model and cap",
   const a = dry.request, b = request("basic");
   assert.equal(a.model, "muse-ember-1.0");
   assert.equal(a.max_completion_tokens, 4096);
+  assert.equal(Object.hasOwn(a.response_format.json_schema.schema.properties, "title"), false);
   assert.deepEqual({ ...a, messages: [] }, { ...b, messages: [] });
   assert.deepEqual(a.messages[1], b.messages[1]);
   assert.doesNotMatch(JSON.stringify(a), /Build [ABCD]|25:10|owl-last|candidate|regression\.test/);
@@ -25,12 +27,13 @@ test("mock transport exercises a strict structured response and usage", async ()
     assert.equal(url, "https://api.meta.ai/v1/chat/completions");
     assert.equal(options.redirect, "error");
     return { ok: true, status: 200, json: async () => ({ id: "mock", choices: [
-      { finish_reason: "stop", message: { content: JSON.stringify(offlineProposals[0]) } }],
+      { finish_reason: "stop", message: { content: JSON.stringify(transitFields) } }],
       usage: { prompt_tokens: 1000, completion_tokens: 400, prompt_tokens_details: { cached_tokens: 100 } } }) };
   });
   assert.equal(calls, 1);
   assert.equal(receipt.status, "received");
-  assert.deepEqual(receipt.proposal, offlineProposals[0]);
+  assert.equal(receipt.titleSource, "runner");
+  assert.deepEqual(receipt.proposal, { ...transitFields, title: "Friday 25:10 · query minute 1505 · 30 min" });
   assert.ok(Math.abs(receipt.estimatedUsd - 0.0002904) < 1e-12);
 });
 test("truncated output retains usage; transport failures stay unconfirmed", async () => {
@@ -46,6 +49,8 @@ test("truncated output retains usage; transport failures stay unconfirmed", asyn
   assert.ok(truncated.estimatedUsd > 0);
   assert.equal((await generate(...args, make("stop", " "))).detail, "No proposal text");
   assert.equal((await generate(...args, make("stop", "{"))).status, "invalid-response");
+  for (const fields of [{ ...transitFields, queryMinute: -1 }, { ...transitFields, unexpected: true }])
+    assert.equal((await generate(...args, make("stop", JSON.stringify(fields)))).status, "invalid-response");
   assert.equal((await generate(...args, async () => { throw Error("timeout"); })).status, "transport-unconfirmed");
   assert.equal(tokenCost({}), null);
 });
@@ -63,7 +68,7 @@ test("comparison is dry by default and continues to the baseline after a truncat
   const transport = async (_url, options) => {
     bodies.push(JSON.parse(options.body));
     const choice = bodies.length === 1 ? { finish_reason: "length", message: { content: "" } }
-      : { finish_reason: "stop", message: { content: JSON.stringify(offlineProposals[0]) } };
+      : { finish_reason: "stop", message: { content: JSON.stringify(transitFields) } };
     return { ok: true, status: 200, json: async () => ({ choices: [choice],
       usage: { prompt_tokens: 512, completion_tokens: 128 } }) };
   };
@@ -77,4 +82,27 @@ test("comparison is dry by default and continues to the baseline after a truncat
     assert.deepEqual(JSON.parse(fs.readFileSync(file)), row);
   }
   assert.equal(fs.readFileSync(original, "utf8"), '{"status":"incomplete"}');
+});
+
+test("a single live strategy saves and scores a fresh receipt on every invocation", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ember-single-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const preload = path.join(root, "mock.cjs");
+  fs.writeFileSync(preload, `global.fetch = async () => ({ ok: true, status: 200, json: async () => ({
+    choices: [{ finish_reason: "stop", message: { content: ${JSON.stringify(JSON.stringify(transitFields))} } }]
+  }) });`);
+  const cmd = ["--require", preload, path.resolve("tools/ember.cjs"), "--live", "--strategy", "paired"];
+  const opts = { cwd: root, env: { ...process.env, MODEL_API_KEY: "fake" }, encoding: "utf8" };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = spawnSync(process.execPath, cmd, opts);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Seeded builds caught: B, C/);
+  }
+  const paths = fs.readdirSync(path.join(root, "receipts")).map(dir => path.join(root, "receipts", dir, "paired.json"));
+  assert.equal(paths.length, 2);
+  const saved = fs.readFileSync(paths[0], "utf8");
+  const collision = spawnSync(process.execPath, [...cmd, "--out", paths[0]], opts);
+  assert.equal(collision.status, 1);
+  assert.match(collision.stderr, /No request sent/);
+  assert.equal(fs.readFileSync(paths[0], "utf8"), saved);
 });

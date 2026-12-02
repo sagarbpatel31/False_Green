@@ -42,7 +42,9 @@ Build A searches the service dates that can contribute departures to the riderâ€
 
 ## Run the offline test lab
 
-Open **Test lab**, select a mystery build and run either authored example. Each pair changes only the removal of the Friday service date. A separate single-date calculation produces the expected outcomes. A proposal with a wrong prediction or missing applicable citation is labeled **Needs review**. A confirmed mismatch unlocks a Python regression test. From the repository root, run the downloaded test against its selected build and then the control:
+Open **Test lab** and run the preselected **Recorded Ember test**. In a live transit trial, the basic prompt proposed checking the instant a Friday 25:10 trip departs. Replaying the proposal catches B dropping the overnight trip and C keeping it after Friday service is cancelled. A and D match the expected results for this case. The paired attempt in that same trial failed title validation and produced no score.
+
+The experiment menu also includes two authored cases. Each pair changes only the removal of the Friday service date. A separate single-date calculation produces the expected outcomes. A proposal with a wrong prediction or missing applicable citation is labeled **Needs review**. A confirmed mismatch unlocks a Python regression test. From the repository root, run the downloaded test against its selected build and then the control:
 
 ```sh
 python3 -m pytest /path/to/test_false_green.py
@@ -73,7 +75,9 @@ With `MODEL_API_KEY` saved in the checkoutâ€™s ignored `.env` file, run one tran
 node --env-file=.env tools/ember.cjs --live --compare
 ```
 
-Use `--compare` without `--live` to inspect both requests offline. To make a single request, use `--live --strategy paired --out receipts/paired-01.json` with a fresh output path in an existing directory. Use `node tools/benchmark.cjs <receipt paths...>` to rescore saved attempts offline.
+Use `--compare` without `--live` to inspect both requests offline. To make and score one request, use `node --env-file=.env tools/ember.cjs --live --strategy paired`. Each invocation creates a fresh receipt directory. To choose the filename yourself, pass `--out` with a new path in an existing directory. Use `node tools/benchmark.cjs <receipt paths...>` to rescore saved attempts offline.
+
+Ember supplies the inputs, predictions and clause citations. The runner validates those fields, derives a display title from the inputs and records `titleSource: "runner"` in the receipt. The lab can still import and replay older completed receipts with model-written titles.
 
 Both strategies use the same model, public input, output schema, low reasoning effort and 4,096-token completion limit. Ember counts internal reasoning and visible output toward this limit. The receipt includes the settings, available finish reason, proposal text length, token usage and estimated cost at the [published rates](https://dev.meta.ai/docs/pricing-rate-limits). The comparison continues after an incomplete proposal and exits with a failure status if either attempt is unusable. The client sends no automatic retries. Import a completed receipt into the lab to inspect its proposed test.
 

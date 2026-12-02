@@ -13,6 +13,7 @@
   <script defer src="src/ui.js"></script>
   <script defer src="fixtures/contract.js"></script>
   <script defer src="fixtures/offline-proposals.js"></script>
+  <script defer src="fixtures/recorded-transit.js"></script>
   <script defer src="fixtures/portland-report.js"></script>
   <script defer src="src/challenge.js"></script>
   <script defer src="src/findings.js"></script>
@@ -87,7 +88,7 @@
       <div class="lab-controls">
         <label id="csv">Specification<select id="lab-domain"><option value="transit">Transit schedules</option><option value="csv">CSV imports</option></select></label>
         <label>Build<select id="lab-build"><option value="B">Build B</option><option value="C">Build C</option><option value="D">Build D</option><option value="A">Build A (control)</option></select></label>
-        <label>Experiment<select id="lab-preset"><option value="0">The last bus · offline example</option><option value="1">Exactly midnight · offline example</option></select></label>
+        <label>Experiment<select id="lab-preset"></select></label>
         <button type="button" id="lab-run">Run experiment</button>
       </div>
       <div id="csv-custom" hidden>

@@ -21,6 +21,7 @@
     const csv = key === "csv";
     const options = packs[key].examples.map((p, i) => new Option(p.title + " · offline example", String(i)));
     if (csv) options.push(new Option("Try your own address", "custom"));
+    else options.unshift(new Option("Recorded Ember test · overnight departure", "recorded"));
     preset.replaceChildren(...options);
     build.value = "B";
     file.value = "";
@@ -32,6 +33,7 @@
     el("case-column").textContent = csv ? "Input" : "Friday service";
   }
   function getProposal(pack) {
+    if (preset.value === "recorded") return recordedTransit.proposal;
     if (preset.value === "imported") return imported;
     if (preset.value !== "custom") return pack.examples[Number(preset.value)];
     const left = el("csv-left").value, right = el("csv-right").value, separator = el("csv-separator").value;
@@ -69,7 +71,9 @@
     } catch (error) { el("run-error").textContent = error.message; return; }
     latest = result;
     const csv = domain.value === "csv";
-    const source = preset.value === "imported" ? "Imported proposal" : preset.value === "custom" ? "Your example" : "Authored offline example";
+    const sources = { imported: "Imported proposal", custom: "Your example",
+      recorded: recordedTransit.model + " · " + recordedTransit.strategy + " prompt · estimated $" + recordedTransit.estimatedUsd.toFixed(6) };
+    const source = sources[preset.value] ?? "Authored offline example";
     el("lab-status").textContent = result.status;
     el("lab-context").textContent = proposal.title + " · " + source + " · Build " + build.value +
       (csv ? "" : " · Friday " + proposal.departure + " · query " + result.cases[0].query.replace("T", " ") + " · " + proposal.windowMinutes + " min");

@@ -8,13 +8,13 @@ const { csvLab } = require("../src/csv-lab");
 const endpoint = "https://api.meta.ai/v1/chat/completions";
 const model = "muse-ember-1.0";
 const transitProperties = {
-  title: { type: "string" }, departure: { type: "string" }, queryMinute: { type: "integer" },
+  departure: { type: "string" }, queryMinute: { type: "integer" },
   windowMinutes: { type: "integer" }, running: { type: "boolean" }, cancelled: { type: "boolean" },
   clauses: { type: "array", items: { type: "string", enum: transitContract.clauses.map(c => c.id) } }
 };
 
 const csvProperties = {
-  title: { type: "string" }, left: { type: "string" }, right: { type: "string" },
+  left: { type: "string" }, right: { type: "string" },
   separator: { type: "string", enum: ["newline", "comma", "quote"] },
   baseCount: { type: "integer" }, editedCount: { type: "integer" }, decodedAddress: { type: "string" },
   clauses: { type: "array", items: { type: "string", enum: csvContract.clauses.map(c => c.id) } }
@@ -72,16 +72,29 @@ async function generate(body, strategy, key, transport = fetch) {
     let proposal;
     try { proposal = JSON.parse(content); }
     catch { return { ...receipt, status: "invalid-response", detail: "Proposal is not valid JSON" }; }
-    try { proposal = lab.validate(proposal); }
+    // Titles are UI labels. Validate every model-supplied experiment field before
+    // using any of them in the label shared by the receipt and the offline lab.
+    try {
+      if (Object.hasOwn(proposal ?? {}, "title")) throw Error("Unexpected field: title");
+      proposal = lab.validate({ ...proposal, title: "Ember experiment" });
+      proposal.title = domain === "csv"
+        ? "Quoted " + proposal.separator + " in a customer address"
+        : "Friday " + proposal.departure + " · query minute " + proposal.queryMinute + " · " + proposal.windowMinutes + " min";
+    }
     catch (error) { return { ...receipt, status: "invalid-response", detail: error.message }; }
-    return { ...receipt, status: "received", proposal };
+    return { ...receipt, status: "received", titleSource: "runner", proposal };
   } catch {
     return { ...receipt, status: receipt.httpStatus === 200 ? "invalid-response" : "transport-unconfirmed" };
   }
 }
 
 async function saveReceipt(out, body, strategy, key, transport) {
-  const fd = fs.openSync(out, "wx", 0o600);
+  let fd;
+  try { fd = fs.openSync(out, "wx", 0o600); }
+  catch (error) {
+    if (error.code === "EEXIST") throw Error("Receipt already exists at " + out + ". No request sent. Omit --out to save a fresh receipt.");
+    throw error;
+  }
   try {
     fs.writeFileSync(fd, JSON.stringify({ status: "started", model, strategy,
       domain: body.response_format.json_schema.name === "csv_experiment" ? "csv" : "transit" }));
@@ -96,24 +109,28 @@ async function saveReceipt(out, body, strategy, key, transport) {
     details.push(receipt.usage.completion_tokens + "/" + receipt.maxCompletionTokens + " output tokens");
   details.push(receipt.estimatedUsd === null ? "cost unknown" : "~$" + receipt.estimatedUsd.toFixed(6));
   console.log(details.join(" · ") + " · " + out);
+  if (receipt.status === "received") {
+    const { benchmark } = require("./benchmark.cjs");
+    const score = benchmark([receipt], receipt.domain);
+    const builds = score.flaggedSeededBuilds.join(", ") || "none";
+    console.log("  Seeded builds caught: " + builds + " · control flags: " + score.controlFlags +
+      " · control cases needing review: " + score.needsReview);
+  }
   return receipt;
 }
 
-async function runComparison(domain, key, root = "receipts", transport = fetch) {
-  const { benchmark } = require("./benchmark.cjs");
+function trialDirectory(domain, root = "receipts") {
   fs.mkdirSync(root, { recursive: true });
-  const directory = fs.mkdtempSync(path.join(root, domain + "-trial-"));
+  return fs.mkdtempSync(path.join(root, domain + "-trial-"));
+}
+
+async function runComparison(domain, key, root = "receipts", transport = fetch) {
+  const directory = trialDirectory(domain, root);
   const receipts = [];
   for (const strategy of ["paired", "basic"]) {
     const out = path.join(directory, strategy + ".json");
     const receipt = await saveReceipt(out, request(strategy, domain), strategy, key, transport);
     receipts.push(receipt);
-    if (receipt.status === "received") {
-      const score = benchmark([receipt], domain);
-      const builds = score.flaggedSeededBuilds.join(", ") || "none";
-      console.log("  Seeded builds caught: " + builds + " · control flags: " + score.controlFlags +
-        " · control cases needing review: " + score.needsReview);
-    }
   }
   return receipts;
 }
@@ -140,8 +157,9 @@ async function main(args) {
     if (receipts.some(r => r.status !== "received")) process.exitCode = 1;
     return;
   }
-  if (!values.out) throw Error("A single live call requires --out <new receipt.json>.");
-  const receipt = await saveReceipt(values.out, body, strategy, key);
+  if (!values.out && !values.strategy) throw Error("Select --strategy paired, --strategy basic or --compare for a live run.");
+  const out = values.out ?? path.join(trialDirectory(values.domain), strategy + ".json");
+  const receipt = await saveReceipt(out, body, strategy, key);
   if (receipt.status !== "received") process.exitCode = 1;
 }
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exitCode = 1; });

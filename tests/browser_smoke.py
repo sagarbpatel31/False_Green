@@ -45,6 +45,7 @@ class JudgeSwitchTest(unittest.TestCase):
                         self.assertEqual(page.locator("#suite-results td").all_text_contents(), ["Pass"] * 12)
                         page.get_by_role("button", name="Run experiment").click()
                         expect(page.locator("#lab-status")).to_have_text("Confirmed mismatch")
+                        expect(page.locator("#lab-context")).to_contain_text("muse-ember-1.0 · basic prompt")
                         with page.expect_download() as download_info:
                             page.locator("#lab-export").click()
                         with tempfile.TemporaryDirectory() as tmp:
@@ -95,7 +96,8 @@ class JudgeSwitchTest(unittest.TestCase):
                         expect(page.locator("#run-error")).to_contain_text("Address fragments")
                         expect(page.locator("#lab-export")).to_be_hidden()
                         page.locator("#lab-domain").select_option("transit")
-                        expect(page.locator("#lab-preset option")).to_have_count(2)
+                        expect(page.locator("#lab-preset option")).to_have_count(3)
+                        expect(page.locator("#lab-preset")).to_have_value("recorded")
                         self.assertLessEqual(page.locator("body").evaluate("el => el.scrollWidth"), width)
                         self.assertEqual(errors, [])
                         page.close()
